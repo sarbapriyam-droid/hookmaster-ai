@@ -331,45 +331,74 @@
     }
 
     /* Filters & Input Bar */
-    .bottom-controls {
-      background: var(--bg-card);
-      border-top: 1px solid var(--border);
-      padding: 10px 20px 14px;
-    }
-
-    .filters-row {
-      max-width: 900px;
-      margin: 0 auto 9px;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .filter-select {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .filter-select:focus {
-      border-color: var(--accent);
-    }
-
-    .mode-select {
-      border-color: rgba(251, 191, 36, 0.5);
-      color: var(--gold);
-    }
-
-    .input-row {
-      max-width: 900px;
+   .bottom-wrapper {
+      max-width: 1200px;
       margin: 0 auto;
       display: flex;
-      gap: 8px;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .creator-intro-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 225px;
+      max-width: 245px;
+      flex-shrink: 0;
+    }
+
+    .creator-intro-title {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .creator-intro-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 2px 0;
+    }
+
+    .creator-intro-role {
+      font-size: 0.76rem;
+      color: #ff758c;
+      margin-bottom: 6px;
+    }
+
+    .creator-intro-link {
+      display: inline-block;
+      font-size: 0.75rem;
+      color: var(--gold);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .creator-intro-link:hover {
+      text-decoration: underline;
+    }
+
+    .controls-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    @media (max-width: 768px) {
+      .bottom-wrapper {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .creator-intro-card {
+        max-width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+      }
     }
 
     input[type="text"], input[type="email"], input[type="password"] {
@@ -638,30 +667,52 @@
     </div>
   </div>
 
-  <div class="bottom-controls">
-    <div class="filters-row">
-      <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()" title="Select Tool Mode">
-        <option value="generate">Mode: Generate Hooks</option>
-        <option value="analyze">Mode: Analyze My Hook (Score /10)</option>
-        <option value="thumbnail">Mode: AI Thumbnail Prompts</option>
-        <option value="bio">Mode: Bio & Username Maker</option>
-        <option value="timing">Mode: Posting Time & Audio</option>
-        <option value="chat">Mode: AI Chat / Ask Anything</option>
-      </select>
+ <div class="bottom-controls">
+    <div class="bottom-wrapper">
+      <!-- Left Creator Intro Card -->
+      <div class="creator-intro-card">
+        <div>
+          <div class="creator-intro-title">Built & Managed By</div>
+          <div class="creator-intro-name">Priyam Sarbadhikari</div>
+          <div class="creator-intro-role">Developer & Content Creator</div>
+        </div>
+        <a class="creator-intro-link" href="https://instagram.com/_prime_vampire_" target="_blank">@_prime_vampire_</a>
+      </div>
 
-      <select id="language-select" class="filter-select" title="Select Output Language">
-        <option value="Mix (Bengali + Banglish + English)">Lang: Mix (BN + EN)</option>
-        <option value="Pure Bengali">Lang: Pure Bengali</option>
-        <option value="Pure English">Lang: Pure English</option>
-        <option value="Hindi & Hinglish">Lang: Hindi / Hinglish</option>
-      </select>
+      <!-- Right Controls & Input -->
+      <div class="controls-main">
+        <div class="filters-row">
+          <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()" title="Select Tool Mode">
+            <option value="generate">Mode: Generate Hooks</option>
+            <option value="analyze">Mode: Analyze My Hook (Score /10)</option>
+            <option value="thumbnail">Mode: AI Thumbnail Prompts</option>
+            <option value="bio">Mode: Bio & Username Maker</option>
+            <option value="timing">Mode: Posting Time & Audio</option>
+            <option value="chat">Mode: AI Chat / Ask Anything</option>
+          </select>
 
-      <select id="platform-select" class="filter-select" title="Select Target Platform">
-        <option value="Instagram Reels">Platform: Instagram Reels</option>
-        <option value="YouTube Shorts">Platform: YouTube Shorts</option>
-        <option value="Facebook Video">Platform: Facebook Video</option>
-      </select>
+          <select id="language-select" class="filter-select" title="Select Output Language">
+            <option value="Mix (Bengali + Banglish + English)">Lang: Mix (BN + EN)</option>
+            <option value="Pure Bengali">Lang: Pure Bengali</option>
+            <option value="Pure English">Lang: Pure English</option>
+            <option value="Hindi & Hinglish">Lang: Hindi / Hinglish</option>
+          </select>
+
+          <select id="platform-select" class="filter-select" title="Select Target Platform">
+            <option value="Instagram Reels">Platform: Instagram Reels</option>
+            <option value="YouTube Shorts">Platform: YouTube Shorts</option>
+            <option value="Facebook Video">Platform: Facebook Video</option>
+          </select>
+        </div>
+
+        <div class="input-row">
+          <input type="text" id="topic-input" placeholder="Enter your video topic or mood..." onkeypress="handleKeyPress(event)" />
+          <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()" title="Speak your topic">Mic</button>
+          <button id="send-btn" class="send-btn" onclick="generateContent()">Generate</button>
+        </div>
+      </div>
     </div>
+  </div>
 
     <div class="input-row">
       <input type="text" id="topic-input" placeholder="Enter your video topic or mood..." onkeypress="handleKeyPress(event)" />
