@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#ff2e63" />
   <link rel="manifest" href="/manifest.json" />
   <title>HookMaster AI - All-in-One Creator & AI Studio</title>
@@ -33,72 +33,85 @@
       color: var(--text-main);
       display: flex;
       flex-direction: column;
-      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
     }
 
-    /* Promo Referral Banner */
+    /* Compact Promo Banner */
     .promo-banner {
       background: linear-gradient(90deg, #ff2e63, #8b5cf6);
       color: #fff;
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      padding: 6px 14px;
+      padding: 5px 10px;
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       text-align: center;
-      flex-wrap: wrap;
+    }
+
+    .promo-banner span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .promo-banner button {
       background: #fff;
       color: #0b0f19;
       border: none;
-      padding: 2px 10px;
-      border-radius: 12px;
-      font-size: 0.74rem;
+      padding: 2px 9px;
+      border-radius: 10px;
+      font-size: 0.7rem;
       font-weight: 700;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     /* Header */
     header {
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
+      padding: 8px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 8px;
     }
 
     .brand {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 700;
       background: linear-gradient(90deg, #ff2e63, #ff758c);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
+      flex-shrink: 0;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+    }
+
+    .header-actions::-webkit-scrollbar {
+      display: none;
     }
 
     .icon-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
+      padding: 5px 9px;
+      border-radius: 7px;
+      font-size: 0.75rem;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: 0.2s;
     }
 
@@ -129,12 +142,13 @@
       background: rgba(255, 46, 99, 0.15);
       border: 1px solid var(--accent);
       color: #ff758c;
-      padding: 6px 13px;
-      border-radius: 20px;
-      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 16px;
+      font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.2s;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .credit-badge.pro-active {
@@ -146,24 +160,25 @@
     /* Quick Topic Chips */
     .chips-bar {
       display: flex;
-      gap: 8px;
-      padding: 9px 20px;
+      gap: 6px;
+      padding: 7px 14px;
       overflow-x: auto;
       background: #0e1320;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     .chips-bar::-webkit-scrollbar {
-      height: 4px;
+      display: none;
     }
 
     .chip {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      padding: 5px 13px;
-      border-radius: 16px;
-      font-size: 0.8rem;
+      padding: 4px 11px;
+      border-radius: 14px;
+      font-size: 0.75rem;
       white-space: nowrap;
       cursor: pointer;
       transition: 0.2s;
@@ -178,21 +193,21 @@
     #chat-box {
       flex: 1;
       overflow-y: auto;
-      padding: 18px 20px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       max-width: 900px;
       width: 100%;
       margin: 0 auto;
     }
 
     .message {
-      max-width: 88%;
-      padding: 14px 18px;
-      border-radius: 14px;
-      line-height: 1.6;
-      font-size: 0.94rem;
+      max-width: 92%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      line-height: 1.55;
+      font-size: 0.9rem;
       position: relative;
       word-wrap: break-word;
     }
@@ -216,22 +231,22 @@
     .section-block {
       background: rgba(27, 36, 56, 0.45);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
     }
 
     .section-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       gap: 8px;
     }
 
     .section-header h3 {
       color: #ff758c;
-      font-size: 0.96rem;
+      font-size: 0.92rem;
       margin: 0;
     }
 
@@ -239,21 +254,15 @@
       background: var(--bg-dark);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      padding: 3px 9px;
+      padding: 3px 8px;
       border-radius: 6px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       cursor: pointer;
       white-space: nowrap;
-      transition: 0.2s;
-    }
-
-    .mini-copy-btn:hover {
-      border-color: var(--accent);
-      color: #fff;
     }
 
     .ai-msg ul {
-      padding-left: 18px;
+      padding-left: 16px;
       margin: 4px 0;
     }
 
@@ -264,9 +273,9 @@
     .action-bar {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
-      margin-top: 10px;
-      padding-top: 10px;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
       border-top: 1px solid var(--border);
       flex-wrap: wrap;
     }
@@ -275,17 +284,11 @@
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 6px;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       cursor: pointer;
       text-decoration: none;
-      transition: 0.2s;
-    }
-
-    .copy-btn:hover {
-      color: #fff;
-      border-color: var(--accent);
     }
 
     .listen-btn {
@@ -293,17 +296,9 @@
       color: #93c5fd;
     }
 
-    .listen-btn:hover {
-      background: rgba(96, 165, 250, 0.15);
-    }
-
     .share-wa-btn {
       border-color: rgba(37, 211, 102, 0.4);
       color: var(--green);
-    }
-
-    .share-wa-btn:hover {
-      background: rgba(37, 211, 102, 0.15);
     }
 
     /* Animated Typing Loader */
@@ -311,12 +306,12 @@
       display: inline-flex;
       gap: 5px;
       align-items: center;
-      padding: 6px 0;
+      padding: 4px 0;
     }
 
     .typing-dots span {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       background: var(--accent);
       border-radius: 50%;
       animation: bounce 1.4s infinite ease-in-out both;
@@ -330,55 +325,56 @@
       40% { transform: scale(1); }
     }
 
-    /* Filters & Input Bar */
-   .bottom-wrapper {
-      max-width: 1200px;
+    /* Bottom Controls & Responsive Creator Intro */
+    .bottom-controls {
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px 10px;
+      flex-shrink: 0;
+    }
+
+    .bottom-wrapper {
+      max-width: 1180px;
       margin: 0 auto;
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
 
     .creator-intro-card {
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      min-width: 225px;
-      max-width: 245px;
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-width: 215px;
       flex-shrink: 0;
     }
 
     .creator-intro-title {
-      font-size: 0.72rem;
+      font-size: 0.66rem;
       color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
     }
 
     .creator-intro-name {
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 700;
       color: #fff;
-      margin: 2px 0;
+      margin: 1px 0;
     }
 
     .creator-intro-role {
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       color: #ff758c;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .creator-intro-link {
-      display: inline-block;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--gold);
       text-decoration: none;
       font-weight: 600;
-    }
-
-    .creator-intro-link:hover {
-      text-decoration: underline;
     }
 
     .controls-main {
@@ -386,19 +382,38 @@
       min-width: 0;
     }
 
-    @media (max-width: 768px) {
-      .bottom-wrapper {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-      }
-      .creator-intro-card {
-        max-width: 100%;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 8px 12px;
-      }
+    .filters-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 7px;
+      overflow-x: auto;
+    }
+
+    .filters-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-select {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      outline: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mode-select {
+      border-color: rgba(251, 191, 36, 0.5);
+      color: var(--gold);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
     }
 
     input[type="text"], input[type="email"], input[type="password"] {
@@ -406,9 +421,9 @@
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 11px 14px;
-      border-radius: 10px;
-      font-size: 0.94rem;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 0.9rem;
       outline: none;
       min-width: 0;
       width: 100%;
@@ -422,46 +437,71 @@
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 0 13px;
-      border-radius: 10px;
-      font-size: 0.84rem;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.2s;
+      flex-shrink: 0;
     }
 
     .mic-btn.recording {
       background: rgba(255, 46, 99, 0.25);
       border-color: var(--accent);
       color: #ff758c;
-      animation: pulse 1.2s infinite;
-    }
-
-    @keyframes pulse {
-      0% { opacity: 1; }
-      50% { opacity: 0.5; }
-      100% { opacity: 1; }
     }
 
     .send-btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 0 18px;
-      border-radius: 10px;
+      padding: 9px 14px;
+      border-radius: 9px;
       font-weight: 600;
-      font-size: 0.94rem;
+      font-size: 0.86rem;
       cursor: pointer;
-      transition: 0.2s;
-    }
-
-    .send-btn:hover {
-      background: var(--accent-hover);
+      flex-shrink: 0;
     }
 
     .send-btn:disabled {
       opacity: 0.6;
-      cursor: not-allowed;
+    }
+
+    /* Mobile Optimization: Ultra-clean single-line footer credit */
+    @media (max-width: 768px) {
+      .bottom-wrapper {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .creator-intro-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 7px;
+        background: rgba(27, 36, 56, 0.6);
+      }
+
+      .creator-intro-title, .creator-intro-role {
+        display: none;
+      }
+
+      .creator-intro-name {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .creator-intro-name::before {
+        content: "By ";
+        font-weight: 400;
+      }
+
+      .creator-intro-link {
+        font-size: 0.74rem;
+      }
     }
 
     /* Modals */
@@ -480,8 +520,8 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 24px;
-      max-width: 440px;
+      padding: 22px;
+      max-width: 420px;
       width: 100%;
       position: relative;
       max-height: 85vh;
@@ -490,8 +530,8 @@
 
     .modal-close {
       position: absolute;
-      top: 14px;
-      right: 16px;
+      top: 12px;
+      right: 14px;
       background: none;
       border: none;
       color: var(--text-muted);
@@ -500,17 +540,17 @@
     }
 
     .modal-title {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       color: var(--gold);
     }
 
     .modal-desc {
       color: var(--text-muted);
-      font-size: 0.9rem;
-      margin-bottom: 16px;
-      line-height: 1.5;
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+      line-height: 1.45;
     }
 
     .whatsapp-btn {
@@ -520,22 +560,22 @@
       color: #000;
       font-weight: 700;
       text-decoration: none;
-      padding: 12px;
+      padding: 11px;
       border-radius: 10px;
-      margin-bottom: 18px;
-      transition: 0.2s;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
     }
 
     .vip-box {
       border-top: 1px solid var(--border);
-      padding-top: 16px;
+      padding-top: 14px;
     }
 
     .vip-box label {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--text-muted);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .vip-input-group {
@@ -544,8 +584,6 @@
     }
 
     .vip-input-group input {
-      padding: 10px 12px;
-      font-size: 0.9rem;
       text-transform: uppercase;
     }
 
@@ -553,7 +591,7 @@
       background: var(--gold);
       color: #000;
       border: none;
-      padding: 0 16px;
+      padding: 0 14px;
       border-radius: 8px;
       font-weight: 700;
       cursor: pointer;
@@ -561,13 +599,13 @@
 
     .vip-status {
       margin-top: 8px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
     }
 
     .auth-tabs {
       display: flex;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .auth-tab {
@@ -588,7 +626,7 @@
     }
 
     .form-group {
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .primary-auth-btn {
@@ -596,58 +634,52 @@
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 11px;
-      border-radius: 10px;
+      padding: 10px;
+      border-radius: 9px;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       cursor: pointer;
-      margin-top: 4px;
     }
 
     .history-item {
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
       cursor: pointer;
-      transition: 0.2s;
-    }
-
-    .history-item:hover {
-      border-color: var(--accent);
     }
 
     .history-topic {
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       color: #ff758c;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .history-meta {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       color: var(--text-muted);
     }
   </style>
 </head>
 <body>
 
-  <!-- Referral Giveaway Banner -->
+  <!-- Compact Promo Banner -->
   <div class="promo-banner">
-    <span>FREE VIP GIVEAWAY: Share this app on WhatsApp & send screenshot to claim a FREE Pro Pass Key!</span>
-    <button onclick="shareApp()">Share & Claim</button>
+    <span>Share on WhatsApp & claim FREE VIP Pro Key!</span>
+    <button onclick="shareApp()">Claim Free</button>
   </div>
 
   <header>
     <div class="brand">HookMaster AI</div>
     <div class="header-actions">
-      <button id="install-btn" class="icon-btn" onclick="installPWA()">Install App</button>
+      <button id="install-btn" class="icon-btn" onclick="installPWA()">Install</button>
       <button id="auth-btn" class="icon-btn login-header-btn" onclick="openAuthModal()">Login</button>
-      <button class="icon-btn share-app-btn" onclick="shareApp()">Share App</button>
+      <button class="icon-btn share-app-btn" onclick="shareApp()">Share</button>
       <button class="icon-btn" onclick="openHistory()">History</button>
       <button class="icon-btn" onclick="clearChat()">Clear</button>
-      <div id="credit-badge" class="credit-badge" onclick="openProModal()">Free Left: 5/5</div>
+      <div id="credit-badge" class="credit-badge" onclick="openProModal()">Free: 5/5</div>
     </div>
   </header>
 
@@ -656,20 +688,20 @@
     <div class="chip" onclick="useChip('Free Fire 1v4 Clutch Thumbnail', 'thumbnail')">Thumbnail Prompt</div>
     <div class="chip" onclick="useChip('Gaming & Editing Instagram Page', 'bio')">Bio & Username</div>
     <div class="chip" onclick="useChip('Gaming & Tech Reels India', 'timing')">Best Posting Time</div>
-    <div class="chip" onclick="useChip('How can I grow up my online business?', 'chat')">Grow Online Business</div>
+    <div class="chip" onclick="useChip('How can I grow up my online business?', 'chat')">Grow Business</div>
     <div class="chip" onclick="useChip('Late Night Rainy Sad Status', 'generate')">Sad Status</div>
   </div>
 
   <div id="chat-box">
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
-      <p style="margin-top:6px; color: var(--text-muted);">Choose any tool below: <strong>Generate Hooks</strong>, <strong>Analyze Hook Score</strong>, <strong>Thumbnail Prompts</strong>, <strong>Bio & Username Maker</strong>, <strong>Best Posting Time</strong>, or <strong>AI Chat</strong>—and click <strong>Listen Voice</strong> on any reply to hear it out loud!</p>
+      <p style="margin-top:5px; color: var(--text-muted);">Choose any tool below: <strong>Generate Hooks</strong>, <strong>Analyze Score</strong>, <strong>Thumbnail Prompts</strong>, <strong>Bio Maker</strong>, <strong>Best Time</strong>, or <strong>AI Chat</strong>—and tap <strong>Listen Voice</strong> to hear any script out loud!</p>
     </div>
   </div>
 
- <div class="bottom-controls">
+  <div class="bottom-controls">
     <div class="bottom-wrapper">
-      <!-- Left Creator Intro Card -->
+      <!-- Creator Intro Card (Desktop Left / Mobile Slim Bottom Bar) -->
       <div class="creator-intro-card">
         <div>
           <div class="creator-intro-title">Built & Managed By</div>
@@ -682,42 +714,35 @@
       <!-- Right Controls & Input -->
       <div class="controls-main">
         <div class="filters-row">
-          <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()" title="Select Tool Mode">
-            <option value="generate">Mode: Generate Hooks</option>
-            <option value="analyze">Mode: Analyze My Hook (Score /10)</option>
-            <option value="thumbnail">Mode: AI Thumbnail Prompts</option>
-            <option value="bio">Mode: Bio & Username Maker</option>
-            <option value="timing">Mode: Posting Time & Audio</option>
-            <option value="chat">Mode: AI Chat / Ask Anything</option>
+          <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
+            <option value="generate">Mode: Hooks</option>
+            <option value="analyze">Mode: Score /10</option>
+            <option value="thumbnail">Mode: Thumbnail</option>
+            <option value="bio">Mode: Bio & Name</option>
+            <option value="timing">Mode: Post Time</option>
+            <option value="chat">Mode: AI Chat</option>
           </select>
 
-          <select id="language-select" class="filter-select" title="Select Output Language">
-            <option value="Mix (Bengali + Banglish + English)">Lang: Mix (BN + EN)</option>
-            <option value="Pure Bengali">Lang: Pure Bengali</option>
-            <option value="Pure English">Lang: Pure English</option>
-            <option value="Hindi & Hinglish">Lang: Hindi / Hinglish</option>
+          <select id="language-select" class="filter-select">
+            <option value="Mix (Bengali + Banglish + English)">Mix (BN+EN)</option>
+            <option value="Pure Bengali">Bengali</option>
+            <option value="Pure English">English</option>
+            <option value="Hindi & Hinglish">Hindi</option>
           </select>
 
-          <select id="platform-select" class="filter-select" title="Select Target Platform">
-            <option value="Instagram Reels">Platform: Instagram Reels</option>
-            <option value="YouTube Shorts">Platform: YouTube Shorts</option>
-            <option value="Facebook Video">Platform: Facebook Video</option>
+          <select id="platform-select" class="filter-select">
+            <option value="Instagram Reels">Reels</option>
+            <option value="YouTube Shorts">Shorts</option>
+            <option value="Facebook Video">Facebook</option>
           </select>
         </div>
 
         <div class="input-row">
           <input type="text" id="topic-input" placeholder="Enter your video topic or mood..." onkeypress="handleKeyPress(event)" />
-          <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()" title="Speak your topic">Mic</button>
+          <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()">Mic</button>
           <button id="send-btn" class="send-btn" onclick="generateContent()">Generate</button>
         </div>
       </div>
-    </div>
-  </div>
-
-    <div class="input-row">
-      <input type="text" id="topic-input" placeholder="Enter your video topic or mood..." onkeypress="handleKeyPress(event)" />
-      <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()" title="Speak your topic">Mic</button>
-      <button id="send-btn" class="send-btn" onclick="generateContent()">Generate</button>
     </div>
   </div>
 
@@ -980,23 +1005,23 @@
       const platformSelect = document.getElementById('platform-select');
 
       if (mode === 'analyze') {
-        input.placeholder = 'Paste your draft hook or caption here to check its score...';
+        input.placeholder = 'Paste your draft hook or caption...';
         sendBtn.textContent = 'Analyze';
         platformSelect.style.display = 'inline-block';
       } else if (mode === 'thumbnail') {
-        input.placeholder = 'Enter video topic for AI Thumbnail Prompts & Text...';
-        sendBtn.textContent = 'Get Prompts';
+        input.placeholder = 'Video topic for AI Thumbnail Prompts...';
+        sendBtn.textContent = 'Prompts';
         platformSelect.style.display = 'none';
       } else if (mode === 'bio') {
-        input.placeholder = 'Enter your page niche or brand type (e.g. Gaming, Clothing)...';
-        sendBtn.textContent = 'Create Bio';
+        input.placeholder = 'Page niche (e.g. Gaming, Clothing)...';
+        sendBtn.textContent = 'Create';
         platformSelect.style.display = 'none';
       } else if (mode === 'timing') {
-        input.placeholder = 'Enter your content niche for Best Posting Time & Audio...';
-        sendBtn.textContent = 'Check Time';
+        input.placeholder = 'Content niche for Best Post Time...';
+        sendBtn.textContent = 'Check';
         platformSelect.style.display = 'inline-block';
       } else if (mode === 'chat') {
-        input.placeholder = 'Ask anything (e.g. How can I grow my online business?)...';
+        input.placeholder = 'Ask anything (e.g. Grow business)...';
         sendBtn.textContent = 'Ask AI';
         platformSelect.style.display = 'none';
       } else {
@@ -1030,7 +1055,7 @@
         badge.classList.add('pro-active');
       } else {
         const left = getCredits();
-        badge.textContent = `Free Left: ${left}/${MAX_FREE_CREDITS}`;
+        badge.textContent = `Free: ${left}/${MAX_FREE_CREDITS}`;
         badge.classList.remove('pro-active');
       }
     }
@@ -1061,7 +1086,7 @@
 
       recognition.onstart = () => {
         micBtn.classList.add('recording');
-        micBtn.textContent = 'Listening...';
+        micBtn.textContent = 'Stop';
       };
 
       recognition.onresult = (event) => {
@@ -1190,7 +1215,7 @@
           waBtn.className = 'share-wa-btn';
           waBtn.href = `https://wa.me/?text=${encodeURIComponent(rawTextForActions)}`;
           waBtn.target = '_blank';
-          waBtn.textContent = 'Share on WhatsApp';
+          waBtn.textContent = 'WhatsApp';
 
           const copyBtn = document.createElement('button');
           copyBtn.className = 'copy-btn';
