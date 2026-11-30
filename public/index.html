@@ -565,17 +565,17 @@
   </header>
 
   <div class="chips-bar">
-    <div class="chip" onclick="useChip('Free Fire Headshot Montage')">Gaming Montage</div>
-    <div class="chip" onclick="useChip('Late Night Rainy Sad Status')">Sad Status</div>
-    <div class="chip" onclick="useChip('Sigma Attitude Entry Reel')">Attitude Reel</div>
-    <div class="chip" onclick="useChip('Gym & Hustle Motivation Shorts')">Motivation Shorts</div>
-    <div class="chip" onclick="useChip('Hills & Nature Travel Vlog')">Travel Vlog</div>
+    <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Gaming Montage</div>
+    <div class="chip" onclick="useChip('How can I grow up my online business?', 'chat')">Grow Online Business</div>
+    <div class="chip" onclick="useChip('Late Night Rainy Sad Status', 'generate')">Sad Status</div>
+    <div class="chip" onclick="useChip('Sigma Attitude Entry Reel', 'generate')">Attitude Reel</div>
+    <div class="chip" onclick="useChip('Gym & Hustle Motivation Shorts', 'generate')">Motivation Shorts</div>
   </div>
 
   <div id="chat-box">
     <div class="message ai-msg">
-      <p><strong>Hey Creator!</strong> Ready to make your next video go viral?</p>
-      <p style="margin-top:6px; color: var(--text-muted);">Select <strong>Generate Hooks</strong> for fresh ideas or switch to <strong>Analyze My Hook</strong> to check your caption's viral score out of 10!</p>
+      <p><strong>Hey Creator!</strong> Ready to make your next video go viral or get smart AI answers?</p>
+      <p style="margin-top:6px; color: var(--text-muted);">Choose <strong>Generate Hooks</strong> for Reels/Shorts, <strong>Analyze My Hook</strong> to check your viral score, or switch to <strong>AI Chat / Ask Anything</strong> for business ideas & general questions!</p>
     </div>
   </div>
 
@@ -584,6 +584,7 @@
       <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()" title="Select Tool Mode">
         <option value="generate">Mode: Generate Hooks</option>
         <option value="analyze">Mode: Analyze My Hook (Score /10)</option>
+        <option value="chat">Mode: AI Chat / Ask Anything</option>
       </select>
 
       <select id="language-select" class="filter-select" title="Select Output Language">
@@ -612,7 +613,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeProModal()">&times;</button>
       <div class="modal-title">Upgrade to Pro Pass</div>
-      <p class="modal-desc">Unlock unlimited viral hooks, hook score analysis, and scripts without daily limits. Share the app or message on WhatsApp to get your VIP Key!</p>
+      <p class="modal-desc">Unlock unlimited viral hooks, hook score analysis, and AI chat answers without daily limits. Share the app or message on WhatsApp to get your VIP Key!</p>
       <a class="whatsapp-btn" href="https://wa.me/919330785861?text=Hi!%20I%20shared%20HookMaster%20AI%20/%20want%20to%20get%20the%20VIP%20Pro%20Pass%20Key!" target="_blank">
         Claim / Buy VIP Key on WhatsApp
       </a>
@@ -633,7 +634,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeHistory()">&times;</button>
       <div class="modal-title" style="color: var(--text-main);">Saved History</div>
-      <p class="modal-desc">Click any previous topic to view its generated output again.</p>
+      <p class="modal-desc">Click any previous topic or question to view its answer again.</p>
       <div id="history-list"></div>
     </div>
   </div>
@@ -662,7 +663,7 @@
     }
 
     function shareApp() {
-      const shareText = "Check out HookMaster AI! Generate viral Reels & Shorts hooks, captions, and check your hook's viral score for free: https://hookmaster-ai.onrender.com";
+      const shareText = "Check out HookMaster AI! Generate viral Reels & Shorts hooks, check your hook's viral score, or ask any business & creative question for free: https://hookmaster-ai.onrender.com";
       if (navigator.share) {
         navigator.share({
           title: 'HookMaster AI',
@@ -678,12 +679,20 @@
       const mode = document.getElementById('mode-select').value;
       const input = document.getElementById('topic-input');
       const sendBtn = document.getElementById('send-btn');
+      const platformSelect = document.getElementById('platform-select');
+
       if (mode === 'analyze') {
         input.placeholder = 'Paste your draft hook or caption here to check its score...';
         sendBtn.textContent = 'Analyze';
+        platformSelect.style.display = 'inline-block';
+      } else if (mode === 'chat') {
+        input.placeholder = 'Ask anything (e.g. How can I grow my online business?)...';
+        sendBtn.textContent = 'Ask AI';
+        platformSelect.style.display = 'none';
       } else {
         input.placeholder = 'Enter your video topic or mood...';
         sendBtn.textContent = 'Generate';
+        platformSelect.style.display = 'inline-block';
       }
     }
 
@@ -716,8 +725,8 @@
       }
     }
 
-    function useChip(topic) {
-      document.getElementById('mode-select').value = 'generate';
+    function useChip(topic, mode = 'generate') {
+      document.getElementById('mode-select').value = mode;
       updatePlaceholder();
       document.getElementById('topic-input').value = topic;
       generateContent();
@@ -904,7 +913,10 @@
         return;
       }
 
-      const label = mode === 'analyze' ? `[Analyze] ${prompt}` : `${prompt} (${platform})`;
+      let label = `${prompt} (${platform})`;
+      if (mode === 'analyze') label = `[Analyze] ${prompt}`;
+      if (mode === 'chat') label = prompt;
+
       appendMessage(label, true);
       input.value = '';
       sendBtn.disabled = true;
@@ -922,7 +934,7 @@
 
         if (res.ok && data.reply) {
           appendMessage(data.reply, false, data.reply);
-          saveToHistory(prompt, language, platform, mode, data.reply);
+          saveToHistory(prompt, language, mode === 'chat' ? 'AI Chat' : platform, mode, data.reply);
 
           if (!isPro) {
             const updated = getCredits() - 1;
@@ -945,7 +957,7 @@
       const chatBox = document.getElementById('chat-box');
       chatBox.innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next viral Reel or Shorts idea.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next viral Reel, Shorts idea, or question.</p>
         </div>
       `;
     }
@@ -998,7 +1010,7 @@
       const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
 
       if (history.length === 0) {
-        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved hooks yet. Generate your first topic!</p>';
+        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet. Ask a question or generate a topic!</p>';
       } else {
         listEl.innerHTML = '';
         history.forEach((item) => {
@@ -1010,7 +1022,7 @@
           `;
           div.onclick = () => {
             closeHistory();
-            appendMessage(`${item.topic} (${item.platform})`, true);
+            appendMessage(item.mode === 'chat' ? item.topic : `${item.topic} (${item.platform})`, true);
             appendMessage(item.reply, false, item.reply);
           };
           listEl.appendChild(div);

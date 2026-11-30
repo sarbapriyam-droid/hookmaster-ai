@@ -35,7 +35,7 @@ app.post('/api/verify-key', (req, res) => {
   }
 });
 
-// Main AI Content Generation & Hook Analyzer Endpoint
+// Main AI Content Generation, Hook Analyzer & General Chat Endpoint
 app.post('/api/generate', async (req, res) => {
   const {
     prompt,
@@ -45,12 +45,20 @@ app.post('/api/generate', async (req, res) => {
   } = req.body;
 
   if (!prompt || prompt.trim() === '') {
-    return res.status(400).json({ error: 'Please enter your video topic or hook!' });
+    return res.status(400).json({ error: 'Please enter your question, topic, or hook!' });
   }
 
   let systemInstruction = '';
 
-  if (mode === 'analyze') {
+  if (mode === 'chat') {
+    systemInstruction = `
+You are "HookMaster AI", a smart, helpful, and friendly AI assistant and business growth mentor.
+Respond clearly and practically to any general question, business growth query, coding doubt, or advice requested by the user.
+Target Language Preference: ${language} (if the user asks in pure English, respond in clear English unless a specific regional language is selected).
+
+Format your response cleanly with clear headings (using ###) and actionable bullet points so the user can easily read and copy each section. Keep it practical, structured, and encouraging.
+`;
+  } else if (mode === 'analyze') {
     systemInstruction = `
 You are "HookMaster AI", an expert viral social media strategist specializing in ${platform} for Indian & Bengali creators.
 The user will give you their draft hook, title, or caption. Analyze it critically and respond in ${language} with:
