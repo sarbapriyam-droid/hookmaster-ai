@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ff2e63" />
   <link rel="manifest" href="/manifest.json" />
-  <title>HookMaster AI - Viral Reel & Shorts Generator</title>
+  <title>HookMaster AI - All-in-One Creator & AI Studio</title>
   <style>
     :root {
       --bg-dark: #0b0f19;
@@ -15,6 +15,7 @@
       --accent-hover: #e02253;
       --gold: #fbbf24;
       --green: #25d366;
+      --blue: #60a5fa;
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
       --border: #263147;
@@ -107,7 +108,7 @@
     }
 
     .login-header-btn {
-      border-color: #60a5fa;
+      border-color: var(--blue);
       color: #93c5fd;
       font-weight: 600;
     }
@@ -270,7 +271,7 @@
       flex-wrap: wrap;
     }
 
-    .copy-btn, .share-wa-btn {
+    .copy-btn, .share-wa-btn, .listen-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
@@ -285,6 +286,15 @@
     .copy-btn:hover {
       color: #fff;
       border-color: var(--accent);
+    }
+
+    .listen-btn {
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #93c5fd;
+    }
+
+    .listen-btn:hover {
+      background: rgba(96, 165, 250, 0.15);
     }
 
     .share-wa-btn {
@@ -614,16 +624,17 @@
 
   <div class="chips-bar">
     <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Gaming Montage</div>
+    <div class="chip" onclick="useChip('Free Fire 1v4 Clutch Thumbnail', 'thumbnail')">Thumbnail Prompt</div>
+    <div class="chip" onclick="useChip('Gaming & Editing Instagram Page', 'bio')">Bio & Username</div>
+    <div class="chip" onclick="useChip('Gaming & Tech Reels India', 'timing')">Best Posting Time</div>
     <div class="chip" onclick="useChip('How can I grow up my online business?', 'chat')">Grow Online Business</div>
     <div class="chip" onclick="useChip('Late Night Rainy Sad Status', 'generate')">Sad Status</div>
-    <div class="chip" onclick="useChip('Sigma Attitude Entry Reel', 'generate')">Attitude Reel</div>
-    <div class="chip" onclick="useChip('Gym & Hustle Motivation Shorts', 'generate')">Motivation Shorts</div>
   </div>
 
   <div id="chat-box">
     <div class="message ai-msg">
-      <p><strong>Hey Creator!</strong> Ready to make your next video go viral or get smart AI answers?</p>
-      <p style="margin-top:6px; color: var(--text-muted);"><strong>Tip:</strong> Login to your account so your <strong>VIP Pro Pass</strong> stays permanently saved across any device!</p>
+      <p><strong>Welcome to HookMaster AI Studio!</strong></p>
+      <p style="margin-top:6px; color: var(--text-muted);">Choose any tool below: <strong>Generate Hooks</strong>, <strong>Analyze Hook Score</strong>, <strong>Thumbnail Prompts</strong>, <strong>Bio & Username Maker</strong>, <strong>Best Posting Time</strong>, or <strong>AI Chat</strong>—and click <strong>Listen Voice</strong> on any reply to hear it out loud!</p>
     </div>
   </div>
 
@@ -632,6 +643,9 @@
       <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()" title="Select Tool Mode">
         <option value="generate">Mode: Generate Hooks</option>
         <option value="analyze">Mode: Analyze My Hook (Score /10)</option>
+        <option value="thumbnail">Mode: AI Thumbnail Prompts</option>
+        <option value="bio">Mode: Bio & Username Maker</option>
+        <option value="timing">Mode: Posting Time & Audio</option>
         <option value="chat">Mode: AI Chat / Ask Anything</option>
       </select>
 
@@ -696,7 +710,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeProModal()">&times;</button>
       <div class="modal-title">Upgrade to Pro Pass</div>
-      <p class="modal-desc">Unlock unlimited viral hooks, hook score analysis, and AI chat answers without daily limits. Login first so your VIP Key stays saved to your account!</p>
+      <p class="modal-desc">Unlock unlimited viral hooks, thumbnail prompts, bio maker, and AI chat answers without daily limits. Login first so your VIP Key stays saved to your account!</p>
       <a class="whatsapp-btn" href="https://wa.me/919330785861?text=Hi!%20I%20shared%20HookMaster%20AI%20/%20want%20to%20get%20the%20VIP%20Pro%20Pass%20Key!" target="_blank">
         Claim / Buy VIP Key on WhatsApp
       </a>
@@ -717,7 +731,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeHistory()">&times;</button>
       <div class="modal-title" style="color: var(--text-main);">Saved History</div>
-      <p class="modal-desc">Click any previous topic or question to view its answer again.</p>
+      <p class="modal-desc">Click any previous item to view its output again.</p>
       <div id="history-list"></div>
     </div>
   </div>
@@ -747,7 +761,6 @@
       document.getElementById('install-btn').style.display = 'none';
     }
 
-    // Sync user status from server on load
     async function syncUserStatus() {
       if (!currentUser || !currentUser.email) return;
       try {
@@ -854,7 +867,6 @@
           localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
           isPro = currentUser.isPro || localStorage.getItem('hookmaster_pro') === 'true';
 
-          // If user already unlocked VIP on this device before logging in, link it to their account
           const savedKey = localStorage.getItem('hookmaster_saved_key');
           if (savedKey && !currentUser.isPro) {
             await fetch('/api/verify-key', {
@@ -898,7 +910,7 @@
     }
 
     function shareApp() {
-      const shareText = "Check out HookMaster AI! Generate viral Reels & Shorts hooks, check your hook's viral score, or ask any business & creative question for free: https://hookmaster-ai.onrender.com";
+      const shareText = "Check out HookMaster AI! Generate viral Reels & Shorts hooks, AI thumbnail prompts, bios, best posting times, or ask any business question for free: https://hookmaster-ai.onrender.com";
       if (navigator.share) {
         navigator.share({
           title: 'HookMaster AI',
@@ -919,6 +931,18 @@
       if (mode === 'analyze') {
         input.placeholder = 'Paste your draft hook or caption here to check its score...';
         sendBtn.textContent = 'Analyze';
+        platformSelect.style.display = 'inline-block';
+      } else if (mode === 'thumbnail') {
+        input.placeholder = 'Enter video topic for AI Thumbnail Prompts & Text...';
+        sendBtn.textContent = 'Get Prompts';
+        platformSelect.style.display = 'none';
+      } else if (mode === 'bio') {
+        input.placeholder = 'Enter your page niche or brand type (e.g. Gaming, Clothing)...';
+        sendBtn.textContent = 'Create Bio';
+        platformSelect.style.display = 'none';
+      } else if (mode === 'timing') {
+        input.placeholder = 'Enter your content niche for Best Posting Time & Audio...';
+        sendBtn.textContent = 'Check Time';
         platformSelect.style.display = 'inline-block';
       } else if (mode === 'chat') {
         input.placeholder = 'Ask anything (e.g. How can I grow my online business?)...';
@@ -1007,6 +1031,34 @@
       recognition.start();
     }
 
+    function toggleSpeakText(text, btn) {
+      if (!('speechSynthesis' in window)) {
+        alert('Text-to-speech is not supported in this browser.');
+        return;
+      }
+
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        btn.textContent = 'Listen Voice';
+        return;
+      }
+
+      const cleanText = text.replace(/[#*`]/g, '');
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = 'en-IN';
+      utterance.rate = 1.0;
+
+      utterance.onend = () => {
+        btn.textContent = 'Listen Voice';
+      };
+      utterance.onerror = () => {
+        btn.textContent = 'Listen Voice';
+      };
+
+      btn.textContent = 'Stop Voice';
+      window.speechSynthesis.speak(utterance);
+    }
+
     function cleanHtml(str) {
       return str
         .replace(/&/g, '&amp;')
@@ -1078,6 +1130,11 @@
           const actionBar = document.createElement('div');
           actionBar.className = 'action-bar';
 
+          const listenBtn = document.createElement('button');
+          listenBtn.className = 'listen-btn';
+          listenBtn.textContent = 'Listen Voice';
+          listenBtn.onclick = () => toggleSpeakText(rawTextForActions, listenBtn);
+
           const waBtn = document.createElement('a');
           waBtn.className = 'share-wa-btn';
           waBtn.href = `https://wa.me/?text=${encodeURIComponent(rawTextForActions)}`;
@@ -1093,6 +1150,7 @@
             setTimeout(() => { copyBtn.textContent = 'Copy All'; }, 2000);
           };
 
+          actionBar.appendChild(listenBtn);
           actionBar.appendChild(waBtn);
           actionBar.appendChild(copyBtn);
           msgDiv.appendChild(actionBar);
@@ -1148,11 +1206,16 @@
         return;
       }
 
-      let label = `${prompt} (${platform})`;
-      if (mode === 'analyze') label = `[Analyze] ${prompt}`;
-      if (mode === 'chat') label = prompt;
+      const modeLabels = {
+        generate: `${prompt} (${platform})`,
+        analyze: `[Analyze] ${prompt}`,
+        thumbnail: `[Thumbnail Prompts] ${prompt}`,
+        bio: `[Bio & Username] ${prompt}`,
+        timing: `[Posting Time] ${prompt} (${platform})`,
+        chat: prompt
+      };
 
-      appendMessage(label, true);
+      appendMessage(modeLabels[mode] || prompt, true);
       input.value = '';
       sendBtn.disabled = true;
       showTypingLoader();
@@ -1189,10 +1252,11 @@
     }
 
     function clearChat() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       const chatBox = document.getElementById('chat-box');
       chatBox.innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next viral Reel, Shorts idea, or question.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next viral Reel, Thumbnail Prompt, Bio, or question.</p>
         </div>
       `;
     }
@@ -1253,7 +1317,7 @@
       const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
 
       if (history.length === 0) {
-        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet. Ask a question or generate a topic!</p>';
+        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet. Generate your first item!</p>';
       } else {
         listEl.innerHTML = '';
         history.forEach((item) => {
@@ -1265,7 +1329,7 @@
           `;
           div.onclick = () => {
             closeHistory();
-            appendMessage(item.mode === 'chat' ? item.topic : `${item.topic} (${item.platform})`, true);
+            appendMessage(item.topic, true);
             appendMessage(item.reply, false, item.reply);
           };
           listEl.appendChild(div);

@@ -173,7 +173,7 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-// Main AI Content Generation, Hook Analyzer & General Chat Endpoint
+// Main AI Endpoint supporting all 6 creator & chat modes
 app.post('/api/generate', async (req, res) => {
   const {
     prompt,
@@ -183,7 +183,7 @@ app.post('/api/generate', async (req, res) => {
   } = req.body;
 
   if (!prompt || prompt.trim() === '') {
-    return res.status(400).json({ error: 'Please enter your question, topic, or hook!' });
+    return res.status(400).json({ error: 'Please enter your topic, hook, or question!' });
   }
 
   let systemInstruction = '';
@@ -193,8 +193,7 @@ app.post('/api/generate', async (req, res) => {
 You are "HookMaster AI", a smart, helpful, and friendly AI assistant and business growth mentor.
 Respond clearly and practically to any general question, business growth query, coding doubt, or advice requested by the user.
 Target Language Preference: ${language} (if the user asks in pure English, respond in clear English unless a specific regional language is selected).
-
-Format your response cleanly with clear headings (using ###) and actionable bullet points so the user can easily read and copy each section. Keep it practical, structured, and encouraging.
+Format your response cleanly with clear headings (using ###) and actionable bullet points.
 `;
   } else if (mode === 'analyze') {
     systemInstruction = `
@@ -209,6 +208,48 @@ The user will give you their draft hook, title, or caption. Analyze it criticall
 
 ### 3. Pro Retention Tip
 - Give 1 actionable tip on visuals, pacing, or call-to-action to boost watch time.
+`;
+  } else if (mode === 'thumbnail') {
+    systemInstruction = `
+You are "HookMaster AI", a viral YouTube Thumbnail & Instagram Cover designer.
+Based on the user's video topic, provide ready-to-use visual concepts:
+
+### 1. 3 High-CTR AI Image Prompts (English)
+- Write 3 detailed, cinematic, high-contrast prompts ready to copy-paste into Midjourney, Leonardo AI, or Gemini Image Generator (include lighting, facial expression/subject, background, and 8k quality tags).
+
+### 2. 3 Clickbait Thumbnail Text Overlays (${language})
+- Give 3 punchy 2-to-4 word text options to put on the thumbnail image that spark curiosity.
+
+### 3. Color & Layout Tip
+- Recommend the best contrasting color combination (e.g., Yellow + Black, Red + White) and element placement.
+`;
+  } else if (mode === 'bio') {
+    systemInstruction = `
+You are "HookMaster AI", a social media branding & naming expert.
+Based on the user's niche, page type, or business idea, respond in ${language} with:
+
+### 1. 10 Unique Usernames & Brand Names
+- Give 10 catchy, memorable, and aesthetic name ideas (mix of clean, gaming/creator, and brandable names).
+
+### 2. 3 High-Converting Profile Bios (${language})
+- Write 3 ready-to-paste bios (under 150 characters) with clean line breaks, emojis, and a strong Call-To-Action (CTA).
+
+### 3. Pinned Story / Highlight Ideas
+- Suggest 4 Instagram Highlight or YouTube Playlist titles to build instant trust.
+`;
+  } else if (mode === 'timing') {
+    systemInstruction = `
+You are "HookMaster AI", an algorithm & growth strategist for Indian creators on ${platform}.
+Based on the user's content niche, respond in ${language} with:
+
+### 1. Best Posting Times (India - IST)
+- Give the top 3 peak engagement time slots for weekdays and weekends for this specific niche.
+
+### 2. Trending Audio & BGM Strategy
+- Suggest the exact style of trending audio/music (e.g., slowed+reverb, phonk beat, emotional piano, viral dialogue) and volume balance tips.
+
+### 3. Algorithm Boost Checklist
+- Give 3 quick actions to take 10 minutes before and after posting on ${platform} to maximize reach.
 `;
   } else {
     systemInstruction = `
