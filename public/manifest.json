@@ -1,0 +1,15 @@
+{
+  "name": "HookMaster AI - Viral Reel & Shorts Generator",
+  "short_name": "HookMaster AI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#ff2e63",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/4712/4712035.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

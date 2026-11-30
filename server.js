@@ -14,7 +14,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Initialize Google Gemini API
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// Valid VIP Pro Pass Keys (You can add more keys here anytime)
+// Valid VIP Pro Pass Keys
 const VALID_VIP_KEYS = ['HOOKPRO2026', 'VAMPIRE99', 'CREATORVIP', 'HOOKMASTERPRO'];
 
 // Priority model list for automatic fallback
@@ -35,33 +35,57 @@ app.post('/api/verify-key', (req, res) => {
   }
 });
 
-// Main AI Content Generation Endpoint
+// Main AI Content Generation & Hook Analyzer Endpoint
 app.post('/api/generate', async (req, res) => {
-  const { prompt, language = 'Mix (Bengali + Banglish + English)', platform = 'Instagram Reels' } = req.body;
+  const {
+    prompt,
+    language = 'Mix (Bengali + Banglish + English)',
+    platform = 'Instagram Reels',
+    mode = 'generate'
+  } = req.body;
 
   if (!prompt || prompt.trim() === '') {
-    return res.status(400).json({ error: 'Please enter your video topic!' });
+    return res.status(400).json({ error: 'Please enter your video topic or hook!' });
   }
 
-  const dynamicSystemPrompt = `
+  let systemInstruction = '';
+
+  if (mode === 'analyze') {
+    systemInstruction = `
+You are "HookMaster AI", an expert viral social media strategist specializing in ${platform} for Indian & Bengali creators.
+The user will give you their draft hook, title, or caption. Analyze it critically and respond in ${language} with:
+
+### 1. Viral Score: [Give a strict score out of 10, e.g., 7.5/10]
+- Briefly explain what works well and what is missing in the first 3 seconds.
+
+### 2. 3 Upgraded Viral Alternatives
+- Rewrite their hook/caption into 3 high-retention variations (${language}) designed to stop scrolling on ${platform}.
+
+### 3. Pro Retention Tip
+- Give 1 actionable tip on visuals, pacing, or call-to-action to boost watch time.
+`;
+  } else {
+    systemInstruction = `
 You are "HookMaster AI", an expert viral social media strategist specializing in ${platform} for Indian & Bengali creators.
 Target Language Preference: ${language}.
 
-When a user gives a video topic, mood, or idea, respond with a clean, ready-to-copy structured output containing:
+When a user gives a video topic, mood, or idea, respond with a clean, ready-to-copy structured output using these exact 4 headings:
 
-1. **3 Viral Video Hooks (First 3-Second Attention Grabbers):**
-   - Strictly follow the requested language preference (${language}). If "Mix", give 1 Bengali, 1 Banglish, and 1 English hook.
-2. **3 Engaging Captions:**
-   - Tailored specifically for ${platform} with matching emojis and call-to-action.
-3. **Quick 15-Sec Script & Audio Vibe:**
-   - Suggest the best background music vibe (e.g., Phonk, Emotional Lo-fi, Trending Beat) and camera angle/editing cuts.
-4. **Top 10 Viral Hashtags:**
-   - Mix of high-volume and niche hashtags optimized for ${platform}.
+### 1. 3 Viral Video Hooks (First 3-Second Attention Grabbers)
+- Strictly follow the requested language preference (${language}). If "Mix", give 1 Bengali, 1 Banglish, and 1 English hook.
+
+### 2. 3 Engaging Captions
+- Tailored specifically for ${platform} with matching emojis and call-to-action.
+
+### 3. Quick 15-Sec Script & Audio Vibe
+- Suggest the best background music vibe (e.g., Phonk, Emotional Lo-fi, Trending Beat) and camera angle/editing cuts.
+
+### 4. Top 10 Viral Hashtags
+- Mix of high-volume and niche hashtags optimized for ${platform}.
 
 Keep responses energetic, concise, and creator-friendly.
 `;
-
-  let errorLog = [];
+  }
 
   for (const modelName of MODELS) {
     try {
@@ -69,16 +93,14 @@ Keep responses energetic, concise, and creator-friendly.
         model: modelName,
         contents: prompt,
         config: {
-          systemInstruction: dynamicSystemPrompt,
+          systemInstruction,
           temperature: 0.85,
         }
       });
 
       return res.json({ reply: response.text });
     } catch (error) {
-      const msg = `${modelName}: ${error.status || ''} ${error.message}`;
-      console.warn(msg);
-      errorLog.push(msg);
+      console.warn(`${modelName} failed (${error.status || 'Error'}), trying fallback...`);
     }
   }
 
