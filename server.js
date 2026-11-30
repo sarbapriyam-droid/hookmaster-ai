@@ -2,7 +2,6 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 
@@ -16,131 +15,161 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Initialize Google Gemini API
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+// Firebase Realtime Database URL from Render Environment Variables
+const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').replace(/\/$/, '');
+
 // Valid VIP Pro Pass Keys
 const VALID_VIP_KEYS = ['HOOKPRO2026', 'VAMPIRE99', 'CREATORVIP', 'HOOKMASTERPRO'];
 
 // Priority model list for automatic fallback
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
-// Simple file-based user storage
-const USERS_FILE = path.join(__dirname, 'users.json');
-if (!fs.existsSync(USERS_FILE)) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify({}));
-}
+// Fallback in-memory store if Firebase URL is not yet configured
+const memoryUsers = {};
 
-function loadUsers() {
-  try {
-    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function saveUsers(users) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+function emailToKey(email) {
+  return crypto.createHash('md5').update(email.trim().toLowerCase()).digest('hex');
 }
 
 function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
-// Register New Account
-app.post('/api/register', (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: 'Name, email, and password are required.' });
+async function getUser(email) {
+  const userId = emailToKey(email);
+  if (!FIREBASE_DB_URL) return memoryUsers[userId] || null;
+
+  const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`);
+  if (!res.ok) return null;
+  return await res.json();
+}
+
+async function saveUser(email, userData) {
+  const userId = emailToKey(email);
+  if (!FIREBASE_DB_URL) {
+    memoryUsers[userId] = userData;
+    return;
   }
 
-  const cleanEmail = email.trim().toLowerCase();
-  const users = loadUsers();
-
-  if (users[cleanEmail]) {
-    return res.status(409).json({ error: 'Account already exists! Please login instead.' });
-  }
-
-  users[cleanEmail] = {
-    name: name.trim(),
-    email: cleanEmail,
-    password: hashPassword(password),
-    isPro: false,
-    vipKey: null
-  };
-
-  saveUsers(users);
-  return res.json({
-    success: true,
-    user: { name: users[cleanEmail].name, email: cleanEmail, isPro: false }
+  await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(userData)
   });
+}
+
+// Register New Account
+app.post('/api/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: 'Name, email, and password are required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = await getUser(cleanEmail);
+
+    if (existing) {
+      return res.status(409).json({ error: 'Account already exists! Please login instead.' });
+    }
+
+    const newUser = {
+      name: name.trim(),
+      email: cleanEmail,
+      password: hashPassword(password),
+      isPro: false,
+      vipKey: null,
+      createdAt: new Date().toISOString()
+    };
+
+    await saveUser(cleanEmail, newUser);
+    return res.json({
+      success: true,
+      user: { name: newUser.name, email: cleanEmail, isPro: false }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error while creating account.' });
+  }
 });
 
 // Login to Existing Account
-app.post('/api/login', (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required.' });
-  }
+app.post('/api/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
 
-  const cleanEmail = email.trim().toLowerCase();
-  const users = loadUsers();
-  const user = users[cleanEmail];
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await getUser(cleanEmail);
 
-  if (!user || user.password !== hashPassword(password)) {
-    return res.status(401).json({ error: 'Invalid email or password.' });
-  }
-
-  return res.json({
-    success: true,
-    user: { name: user.name, email: user.email, isPro: user.isPro }
-  });
-});
-
-// Sync User Profile on Page Reload
-app.post('/api/user-status', (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email required' });
-
-  const cleanEmail = email.trim().toLowerCase();
-  const users = loadUsers();
-  const user = users[cleanEmail];
-
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  return res.json({
-    user: { name: user.name, email: user.email, isPro: user.isPro }
-  });
-});
-
-// Endpoint to verify VIP Pro Pass Key & save to logged-in account
-app.post('/api/verify-key', (req, res) => {
-  const { key, email } = req.body;
-  if (!key) {
-    return res.status(400).json({ valid: false, message: 'Please enter a VIP key.' });
-  }
-
-  const formattedKey = key.trim().toUpperCase();
-  if (VALID_VIP_KEYS.includes(formattedKey)) {
-    let savedToAccount = false;
-
-    if (email) {
-      const cleanEmail = email.trim().toLowerCase();
-      const users = loadUsers();
-      if (users[cleanEmail]) {
-        users[cleanEmail].isPro = true;
-        users[cleanEmail].vipKey = formattedKey;
-        saveUsers(users);
-        savedToAccount = true;
-      }
+    if (!user || user.password !== hashPassword(password)) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     return res.json({
-      valid: true,
-      savedToAccount,
-      message: savedToAccount
-        ? 'Pro Pass Unlocked & Permanently Saved to Your Account!'
-        : 'Pro Pass Unlocked on this device! Login to save it permanently.'
+      success: true,
+      user: { name: user.name, email: user.email, isPro: Boolean(user.isPro) }
     });
-  } else {
-    return res.status(401).json({ valid: false, message: 'Invalid VIP Key. Contact admin on WhatsApp.' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error while logging in.' });
+  }
+});
+
+// Sync User Profile on Page Reload
+app.post('/api/user-status', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email required' });
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await getUser(cleanEmail);
+
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    return res.json({
+      user: { name: user.name, email: user.email, isPro: Boolean(user.isPro) }
+    });
+  } catch {
+    return res.status(500).json({ error: 'Sync failed' });
+  }
+});
+
+// Endpoint to verify VIP Pro Pass Key & save permanently to Firebase
+app.post('/api/verify-key', async (req, res) => {
+  try {
+    const { key, email } = req.body;
+    if (!key) {
+      return res.status(400).json({ valid: false, message: 'Please enter a VIP key.' });
+    }
+
+    const formattedKey = key.trim().toUpperCase();
+    if (VALID_VIP_KEYS.includes(formattedKey)) {
+      let savedToAccount = false;
+
+      if (email) {
+        const cleanEmail = email.trim().toLowerCase();
+        const user = await getUser(cleanEmail);
+        if (user) {
+          user.isPro = true;
+          user.vipKey = formattedKey;
+          await saveUser(cleanEmail, user);
+          savedToAccount = true;
+        }
+      }
+
+      return res.json({
+        valid: true,
+        savedToAccount,
+        message: savedToAccount
+          ? 'Pro Pass Unlocked & Permanently Saved to Your Account!'
+          : 'Pro Pass Unlocked on this device! Login to save it permanently.'
+      });
+    } else {
+      return res.status(401).json({ valid: false, message: 'Invalid VIP Key. Contact admin on WhatsApp.' });
+    }
+  } catch {
+    return res.status(500).json({ valid: false, message: 'Server error while verifying key.' });
   }
 });
 
