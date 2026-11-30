@@ -106,6 +106,12 @@
       color: #fff;
     }
 
+    .login-header-btn {
+      border-color: #60a5fa;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
     .share-app-btn {
       border-color: rgba(37, 211, 102, 0.5);
       color: var(--green);
@@ -356,7 +362,7 @@
       gap: 8px;
     }
 
-    input[type="text"] {
+    input[type="text"], input[type="email"], input[type="password"] {
       flex: 1;
       background: var(--bg-input);
       border: 1px solid var(--border);
@@ -366,9 +372,10 @@
       font-size: 0.94rem;
       outline: none;
       min-width: 0;
+      width: 100%;
     }
 
-    input[type="text"]:focus {
+    input:focus {
       border-color: var(--accent);
     }
 
@@ -518,6 +525,46 @@
       font-size: 0.85rem;
     }
 
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .auth-tab.active {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(255, 46, 99, 0.2);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .primary-auth-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 11px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
     .history-item {
       background: var(--bg-input);
       border: 1px solid var(--border);
@@ -557,6 +604,7 @@
     <div class="brand">HookMaster AI</div>
     <div class="header-actions">
       <button id="install-btn" class="icon-btn" onclick="installPWA()">Install App</button>
+      <button id="auth-btn" class="icon-btn login-header-btn" onclick="openAuthModal()">Login</button>
       <button class="icon-btn share-app-btn" onclick="shareApp()">Share App</button>
       <button class="icon-btn" onclick="openHistory()">History</button>
       <button class="icon-btn" onclick="clearChat()">Clear</button>
@@ -575,7 +623,7 @@
   <div id="chat-box">
     <div class="message ai-msg">
       <p><strong>Hey Creator!</strong> Ready to make your next video go viral or get smart AI answers?</p>
-      <p style="margin-top:6px; color: var(--text-muted);">Choose <strong>Generate Hooks</strong> for Reels/Shorts, <strong>Analyze My Hook</strong> to check your viral score, or switch to <strong>AI Chat / Ask Anything</strong> for business ideas & general questions!</p>
+      <p style="margin-top:6px; color: var(--text-muted);"><strong>Tip:</strong> Login to your account so your <strong>VIP Pro Pass</strong> stays permanently saved across any device!</p>
     </div>
   </div>
 
@@ -608,12 +656,47 @@
     </div>
   </div>
 
+  <!-- Login / Register Modal -->
+  <div id="auth-modal" class="modal-overlay">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+      <div id="auth-logged-out-view">
+        <div class="modal-title" style="color: #93c5fd;">Creator Account</div>
+        <p class="modal-desc">Login or create an account to save your VIP Pro Pass permanently across devices.</p>
+
+        <div class="auth-tabs">
+          <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+          <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
+        </div>
+
+        <div id="register-name-group" class="form-group" style="display: none;">
+          <input type="text" id="auth-name" placeholder="Your Full Name" />
+        </div>
+        <div class="form-group">
+          <input type="email" id="auth-email" placeholder="Email Address" />
+        </div>
+        <div class="form-group">
+          <input type="password" id="auth-password" placeholder="Password" />
+        </div>
+
+        <button id="auth-submit-btn" class="primary-auth-btn" onclick="submitAuth()">Login</button>
+        <div id="auth-status" class="vip-status"></div>
+      </div>
+
+      <div id="auth-logged-in-view" style="display: none;">
+        <div class="modal-title" style="color: #34d399;">Account Connected</div>
+        <p id="logged-in-details" class="modal-desc"></p>
+        <button class="primary-auth-btn" style="background: #374151;" onclick="logoutUser()">Logout</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Pro Pass Modal -->
   <div id="pro-modal" class="modal-overlay">
     <div class="modal-card">
       <button class="modal-close" onclick="closeProModal()">&times;</button>
       <div class="modal-title">Upgrade to Pro Pass</div>
-      <p class="modal-desc">Unlock unlimited viral hooks, hook score analysis, and AI chat answers without daily limits. Share the app or message on WhatsApp to get your VIP Key!</p>
+      <p class="modal-desc">Unlock unlimited viral hooks, hook score analysis, and AI chat answers without daily limits. Login first so your VIP Key stays saved to your account!</p>
       <a class="whatsapp-btn" href="https://wa.me/919330785861?text=Hi!%20I%20shared%20HookMaster%20AI%20/%20want%20to%20get%20the%20VIP%20Pro%20Pass%20Key!" target="_blank">
         Claim / Buy VIP Key on WhatsApp
       </a>
@@ -641,7 +724,9 @@
 
   <script>
     const MAX_FREE_CREDITS = 5;
-    let isPro = localStorage.getItem('hookmaster_pro') === 'true';
+    let currentUser = JSON.parse(localStorage.getItem('hookmaster_user') || 'null');
+    let isPro = (currentUser && currentUser.isPro) || localStorage.getItem('hookmaster_pro') === 'true';
+    let authMode = 'login';
     let deferredPrompt = null;
 
     if ('serviceWorker' in navigator) {
@@ -660,6 +745,156 @@
       await deferredPrompt.userChoice;
       deferredPrompt = null;
       document.getElementById('install-btn').style.display = 'none';
+    }
+
+    // Sync user status from server on load
+    async function syncUserStatus() {
+      if (!currentUser || !currentUser.email) return;
+      try {
+        const res = await fetch('/api/user-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: currentUser.email })
+        });
+        const data = await res.json();
+        if (res.ok && data.user) {
+          currentUser = data.user;
+          localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+          if (currentUser.isPro) {
+            isPro = true;
+            localStorage.setItem('hookmaster_pro', 'true');
+          }
+          updateAuthUI();
+          updateCreditUI();
+        }
+      } catch {}
+    }
+
+    function updateAuthUI() {
+      const authBtn = document.getElementById('auth-btn');
+      if (currentUser) {
+        const firstName = currentUser.name.split(' ')[0];
+        authBtn.textContent = `Hi, ${firstName}`;
+      } else {
+        authBtn.textContent = 'Login';
+      }
+    }
+
+    function openAuthModal() {
+      const loggedOutView = document.getElementById('auth-logged-out-view');
+      const loggedInView = document.getElementById('auth-logged-in-view');
+      const statusEl = document.getElementById('auth-status');
+      statusEl.textContent = '';
+
+      if (currentUser) {
+        loggedOutView.style.display = 'none';
+        loggedInView.style.display = 'block';
+        document.getElementById('logged-in-details').innerHTML = `
+          Logged in as <strong>${currentUser.name}</strong> (${currentUser.email})<br><br>
+          Plan Status: <strong style="color: ${isPro ? '#fbbf24' : '#ff758c'};">${isPro ? 'VIP PRO UNLIMITED' : 'Free Plan (5/day)'}</strong>
+        `;
+      } else {
+        loggedOutView.style.display = 'block';
+        loggedInView.style.display = 'none';
+      }
+
+      document.getElementById('auth-modal').style.display = 'flex';
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').style.display = 'none';
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById('tab-login');
+      const tabRegister = document.getElementById('tab-register');
+      const nameGroup = document.getElementById('register-name-group');
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (mode === 'register') {
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        nameGroup.style.display = 'block';
+        submitBtn.textContent = 'Create Account';
+      } else {
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        nameGroup.style.display = 'none';
+        submitBtn.textContent = 'Login';
+      }
+    }
+
+    async function submitAuth() {
+      const name = document.getElementById('auth-name').value.trim();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value.trim();
+      const statusEl = document.getElementById('auth-status');
+
+      if (!email || !password || (authMode === 'register' && !name)) {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Please fill in all fields.';
+        return;
+      }
+
+      statusEl.style.color = '#9ca3af';
+      statusEl.textContent = 'Please wait...';
+
+      const endpoint = authMode === 'register' ? '/api/register' : '/api/login';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          currentUser = data.user;
+          localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+          isPro = currentUser.isPro || localStorage.getItem('hookmaster_pro') === 'true';
+
+          // If user already unlocked VIP on this device before logging in, link it to their account
+          const savedKey = localStorage.getItem('hookmaster_saved_key');
+          if (savedKey && !currentUser.isPro) {
+            await fetch('/api/verify-key', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ key: savedKey, email: currentUser.email })
+            });
+            currentUser.isPro = true;
+            localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+          }
+
+          if (currentUser.isPro) {
+            isPro = true;
+            localStorage.setItem('hookmaster_pro', 'true');
+          }
+
+          updateAuthUI();
+          updateCreditUI();
+          statusEl.style.color = '#34d399';
+          statusEl.textContent = 'Success! Welcome to HookMaster AI.';
+          setTimeout(closeAuthModal, 1000);
+        } else {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = data.error || 'Authentication failed.';
+        }
+      } catch {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Network error. Please try again.';
+      }
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      isPro = false;
+      localStorage.removeItem('hookmaster_user');
+      localStorage.removeItem('hookmaster_pro');
+      localStorage.removeItem('hookmaster_saved_key');
+      updateAuthUI();
+      updateCreditUI();
+      closeAuthModal();
     }
 
     function shareApp() {
@@ -973,7 +1208,7 @@
     async function verifyVipKey() {
       const keyInput = document.getElementById('vip-key-input');
       const statusEl = document.getElementById('vip-status');
-      const key = keyInput.value.trim();
+      const key = keyInput.value.trim().toUpperCase();
 
       if (!key) return;
 
@@ -984,17 +1219,25 @@
         const res = await fetch('/api/verify-key', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key })
+          body: JSON.stringify({
+            key,
+            email: currentUser ? currentUser.email : null
+          })
         });
         const data = await res.json();
 
         if (res.ok && data.valid) {
           isPro = true;
           localStorage.setItem('hookmaster_pro', 'true');
+          localStorage.setItem('hookmaster_saved_key', key);
+          if (currentUser) {
+            currentUser.isPro = true;
+            localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+          }
           updateCreditUI();
           statusEl.style.color = '#34d399';
           statusEl.textContent = data.message;
-          setTimeout(closeProModal, 1200);
+          setTimeout(closeProModal, 1400);
         } else {
           statusEl.style.color = '#f87171';
           statusEl.textContent = data.message || 'Invalid VIP Key.';
@@ -1036,7 +1279,9 @@
       document.getElementById('history-modal').style.display = 'none';
     }
 
+    updateAuthUI();
     updateCreditUI();
+    syncUserStatus();
   </script>
 </body>
 </html>
