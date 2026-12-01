@@ -532,6 +532,12 @@
 </head>
 <body>
 
+  <!-- Invisible Decoy Fields to Block Browser Saved-Email Autofill -->
+  <div style="position:absolute; left:-9999px; top:-9999px; opacity:0; pointer-events:none;" aria-hidden="true">
+    <input type="email" name="fake_email" tabindex="-1" />
+    <input type="password" name="fake_password" tabindex="-1" />
+  </div>
+
   <div class="promo-banner">
     <span>Unlock All-in-One VIP Studio (Chat, Image, Audio & Video) — Plans start at ₹49/yr!</span>
     <button onclick="openProModal()">View Plans</button>
@@ -632,7 +638,7 @@
         <div class="input-row">
           <input type="file" id="file-input" accept=".pdf,image/*,.txt,.csv" style="display:none;" onchange="handleFileSelect(event)" />
           <button class="attach-btn" title="Attach PDF or Image" onclick="document.getElementById('file-input').click()">+ File</button>
-         <input type="search" id="topic-input" name="ai_prompt_search_box" autocomplete="new-password" autocorrect="off" spellcheck="false" placeholder="Ask anything or upload a PDF/image..." onkeypress="handleKeyPress(event)" />
+          <input type="text" id="topic-input" name="ai_prompt_box" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ask anything or upload a PDF/image..." onkeypress="handleKeyPress(event)" />
           <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()">Mic</button>
           <button id="send-btn" class="send-btn" onclick="generateContent()">Ask AI</button>
         </div>
@@ -1059,7 +1065,6 @@
       document.getElementById('file-preview-bar').style.display = 'none';
     }
 
-    // Stamp public/logo.png on bottom-right for Free Tier image users
     function applyBottomRightWatermark(imageDataUrl) {
       return new Promise((resolve) => {
         const baseImg = new Image();
@@ -1367,7 +1372,6 @@
 
       if (!prompt && !attachedFile) return;
 
-      // Determine quota bucket
       let bucket = 'chat';
       if (mode === 'image') bucket = 'image';
       else if (mode === 'tts' || mode === 'dubbing') bucket = 'audio';
@@ -1393,7 +1397,6 @@
       showTypingLoader();
 
       try {
-        // 1. Image Generation Mode
         if (mode === 'image') {
           const res = await fetch('/api/generate-image', {
             method: 'POST',
@@ -1426,7 +1429,6 @@
           return;
         }
 
-        // 2. Audio (.MP3) TTS & Dubbing Mode
         if (mode === 'tts' || mode === 'dubbing') {
           const res = await fetch('/api/generate-audio', {
             method: 'POST',
@@ -1450,7 +1452,6 @@
           return;
         }
 
-        // 3. Text, Talk with AI, Video Director, File Analyzer, Career, Code & Creator Modes
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
