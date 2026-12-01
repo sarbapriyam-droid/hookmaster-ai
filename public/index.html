@@ -715,12 +715,12 @@
       <div class="controls-main">
         <div class="filters-row">
           <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
+            <option value="chat" selected>Mode: AI Chat</option>
             <option value="generate">Mode: Hooks</option>
             <option value="analyze">Mode: Score /10</option>
             <option value="thumbnail">Mode: Thumbnail</option>
             <option value="bio">Mode: Bio & Name</option>
             <option value="timing">Mode: Post Time</option>
-            <option value="chat">Mode: AI Chat</option>
           </select>
 
           <select id="language-select" class="filter-select">
@@ -1418,7 +1418,7 @@
     function closeHistory() {
       document.getElementById('history-modal').style.display = 'none';
     }
-
+    updatePlaceholder();
     updateAuthUI();
     updateCreditUI();
     syncUserStatus();
