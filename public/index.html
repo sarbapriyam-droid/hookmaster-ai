@@ -656,7 +656,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeProModal()">&times;</button>
       <div class="modal-title">Upgrade Your Plan (1 Year Validity)</div>
-      <p id="limit-alert-msg" class="modal-desc">Choose any individual pass or unlock the full studio with the All-in-One VIP Bundle!</p>
+      <p id="limit-alert-msg" class="modal-desc">Choose any individual pass or unlock the full studio with All-in-One VIP Bundle.</p>
 
       <div class="plan-grid">
         <div class="plan-card">
@@ -664,7 +664,7 @@
             <h4>1. Chat Pro Pass — ₹49 / Year</h4>
             <p>Unlimited AI Chat, Hooks, Scripts, File Analyzer, Resume & Code (Free: 20/day)</p>
           </div>
-          <a id="buy-chat" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Chat%20Pro%20Pass%20(%E2%82%B949%20/%201%20Year)." target="_blank">Buy ₹49</a>
+          <button id="buy-chat" class="plan-buy-btn" onclick="startDirectPayment('chat')">Buy ₹49</button>
         </div>
 
         <div class="plan-card">
@@ -672,7 +672,7 @@
             <h4>2. Image Pro Pass — ₹79 / Year</h4>
             <p>Unlimited HD AI Images + 100% Watermark-Free (Free: 3/day with bottom-right logo)</p>
           </div>
-          <a id="buy-image" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Image%20Pro%20Pass%20(%E2%82%B979%20/%201%20Year)." target="_blank">Buy ₹79</a>
+          <button id="buy-image" class="plan-buy-btn" onclick="startDirectPayment('image')">Buy ₹79</button>
         </div>
 
         <div class="plan-card">
@@ -680,7 +680,7 @@
             <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
             <p>Unlimited Neural .MP3 TTS, Multi-Language Dubbing (Male/Female) & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
           </div>
-          <a id="buy-audio" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Audio%20%26%20Dubbing%20Pass%20(%E2%82%B9139%20/%201%20Year)." target="_blank">Buy ₹139</a>
+          <button id="buy-audio" class="plan-buy-btn" onclick="startDirectPayment('audio')">Buy ₹139</button>
         </div>
 
         <div class="plan-card">
@@ -688,7 +688,7 @@
             <h4>4. Video Generation — ₹199 / Year</h4>
             <p>Unlimited AI Video Generation + 100% Watermark-Free Export (Free: 1/day with watermark)</p>
           </div>
-          <a id="buy-video" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Video%20Generation%20Pass%20(%E2%82%B9199%20/%201%20Year)." target="_blank">Buy ₹199</a>
+          <button id="buy-video" class="plan-buy-btn" onclick="startDirectPayment('video')">Buy ₹199</button>
         </div>
 
         <div class="plan-card bundle">
@@ -696,7 +696,7 @@
             <h4>5. All-in-One VIP Bundle — ₹299 / Year</h4>
             <p>Full Unlimited Access (Chat + Image + Audio/Dubbing + Video + 100% Watermark-Free)</p>
           </div>
-          <a id="buy-all" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20All-in-One%20VIP%20Bundle%20(%E2%82%B9299%20/%201%20Year)." target="_blank">Buy ₹299</a>
+          <button id="buy-all" class="plan-buy-btn" onclick="startDirectPayment('all')">Buy ₹299</button>
         </div>
       </div>
 
