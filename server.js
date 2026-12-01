@@ -50,57 +50,91 @@ const NEURAL_VOICES = {
 };
 
 function emailToKey(email) {
-  return crypto.createHash('md5').update(email.trim().toLowerCase()).digest('hex');
+  return crypto.createHash('md5').update(String(email).trim().toLowerCase()).digest('hex');
 }
 
 function hashPassword(password) {
-  return crypto.createHash('sha256').update(password).digest('hex');
+  return crypto.createHash('sha256').update(String(password)).digest('hex');
 }
 
 function normalizePlans(user) {
-  const plans = new Set(Array.isArray(user.plans) ? user.plans : []);
-  if (user.isPro) ['chat', 'image', 'audio', 'video'].forEach(p => plans.add(p));
+  const plans = new Set(Array.isArray(user?.plans) ? user.plans : []);
+  if (user?.isPro) ['chat', 'image', 'audio', 'video'].forEach(p => plans.add(p));
   return Array.from(plans);
 }
 
 async function getUser(email) {
-  const userId = emailToKey(email);
-  if (!FIREBASE_DB_URL) return memoryUsers[userId] || null;
-  const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`);
-  if (!res.ok) return null;
-  return await res.json();
+  const cleanEmail = String(email).trim().toLowerCase();
+  const userId = emailToKey(cleanEmail);
+
+  if (!FIREBASE_DB_URL) {
+    return memoryUsers[userId] || null;
+  }
+
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`);
+    if (!res.ok) {
+      console.error(`Firebase read failed (${res.status}) for ${cleanEmail}`);
+      return memoryUsers[userId] || null;
+    }
+    const data = await res.json();
+    if (data) {
+      memoryUsers[userId] = data;
+      return data;
+    }
+    return memoryUsers[userId] || null;
+  } catch (err) {
+    console.error('Firebase getUser error:', err);
+    return memoryUsers[userId] || null;
+  }
 }
 
 async function saveUser(email, userData) {
-  const userId = emailToKey(email);
+  const cleanEmail = String(email).trim().toLowerCase();
+  const userId = emailToKey(cleanEmail);
+  memoryUsers[userId] = userData;
+
   if (!FIREBASE_DB_URL) {
-    memoryUsers[userId] = userData;
     return;
   }
-  await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
+
+  const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(userData)
   });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Firebase save failed (${res.status}): ${errText}`);
+  }
 }
 
 // Auth Routes
 app.post('/api/register', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
-    const cleanEmail = email.trim().toLowerCase();
+
+    const cleanName = String(name).trim();
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPassword = String(password).trim();
+
+    if (!cleanName || !cleanEmail || !cleanPassword) {
+      return res.status(400).json({ error: 'Please fill in all fields properly.' });
+    }
+
     const existing = await getUser(cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'Account already exists! Please login instead.' });
     }
 
     const newUser = {
-      name: name.trim(),
+      name: cleanName,
       email: cleanEmail,
-      password: hashPassword(password),
+      password: hashPassword(cleanPassword),
       isPro: false,
       plans: [],
       payments: [],
@@ -112,20 +146,24 @@ app.post('/api/register', async (req, res) => {
       success: true,
       user: { name: newUser.name, email: cleanEmail, isPro: false, plans: [] }
     });
-  } catch {
+  } catch (err) {
+    console.error('Register error:', err);
     return res.status(500).json({ error: 'Database error while creating account.' });
   }
 });
 
 app.post('/api/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
-    const cleanEmail = email.trim().toLowerCase();
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPassword = String(password).trim();
     const user = await getUser(cleanEmail);
-    if (!user || user.password !== hashPassword(password)) {
+
+    if (!user || user.password !== hashPassword(cleanPassword)) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
@@ -134,16 +172,18 @@ app.post('/api/login', async (req, res) => {
       success: true,
       user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
     });
-  } catch {
+  } catch (err) {
+    console.error('Login error:', err);
     return res.status(500).json({ error: 'Database error while logging in.' });
   }
 });
 
 app.post('/api/user-status', async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email } = req.body || {};
     if (!email) return res.status(400).json({ error: 'Email required' });
-    const cleanEmail = email.trim().toLowerCase();
+
+    const cleanEmail = String(email).trim().toLowerCase();
     const user = await getUser(cleanEmail);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -151,7 +191,8 @@ app.post('/api/user-status', async (req, res) => {
     return res.json({
       user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
     });
-  } catch {
+  } catch (err) {
+    console.error('User status error:', err);
     return res.status(500).json({ error: 'Sync failed' });
   }
 });
@@ -163,7 +204,7 @@ app.post('/api/create-order', async (req, res) => {
       return res.status(401).json({ error: 'Razorpay credentials are missing or unauthorized.' });
     }
 
-    const { planId, amount, currency = 'INR', receipt, email } = req.body;
+    const { planId, amount, currency = 'INR', receipt, email } = req.body || {};
     const selected = planId ? PLAN_CATALOG[planId] : null;
     const amountPaise = selected ? selected.amountInr * 100 : Number(amount);
 
@@ -183,7 +224,8 @@ app.post('/api/create-order', async (req, res) => {
       order_id: order.id,
       amount: order.amount,
       currency: order.currency,
-      planName: selected ? selected.name : 'HookMaster AI Pro Pass'
+      planName: selected ? selected.name : 'HookMaster AI Pro Pass',
+      method: { upi: true, card: true, netbanking: true }
     });
   } catch (err) {
     console.error('Razorpay Create Order Error:', err);
@@ -197,7 +239,7 @@ app.post('/api/create-order', async (req, res) => {
 // STEP 3: Verify Razorpay Payment Signature
 app.post('/api/verify-payment', async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, email } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, email } = req.body || {};
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ success: false, message: 'Missing required payment verification fields.' });
@@ -221,14 +263,14 @@ app.post('/api/verify-payment', async (req, res) => {
     let savedToAccount = false;
 
     if (email) {
-      const cleanEmail = email.trim().toLowerCase();
+      const cleanEmail = String(email).trim().toLowerCase();
       const user = await getUser(cleanEmail);
       if (user) {
         const merged = new Set([...normalizePlans(user), ...selected.plans]);
         finalPlans = Array.from(merged);
         user.plans = finalPlans;
         user.isPro = finalPlans.length === 4;
-        user.payments = user.payments || [];
+        user.payments = Array.isArray(user.payments) ? user.payments : [];
         user.payments.push({
           planId: planId || 'all',
           amountInr: selected.amountInr,
@@ -256,10 +298,10 @@ app.post('/api/verify-payment', async (req, res) => {
 // Developer Secret VIP Key Activation
 app.post('/api/verify-key', async (req, res) => {
   try {
-    const { key, email } = req.body;
+    const { key, email } = req.body || {};
     if (!key) return res.status(400).json({ valid: false, message: 'Please enter a VIP key.' });
 
-    const formattedKey = key.trim().toUpperCase();
+    const formattedKey = String(key).trim().toUpperCase();
     const unlockedPlans = DEVELOPER_VIP_KEYS[formattedKey];
 
     if (!unlockedPlans) {
@@ -270,7 +312,7 @@ app.post('/api/verify-key', async (req, res) => {
     let finalPlans = [...unlockedPlans];
 
     if (email) {
-      const cleanEmail = email.trim().toLowerCase();
+      const cleanEmail = String(email).trim().toLowerCase();
       const user = await getUser(cleanEmail);
       if (user) {
         const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
@@ -290,7 +332,8 @@ app.post('/api/verify-key', async (req, res) => {
         ? 'Developer VIP Pass Activated & Saved to Account!'
         : 'Developer VIP Pass Activated on this device!'
     });
-  } catch {
+  } catch (err) {
+    console.error('Verify key error:', err);
     return res.status(500).json({ valid: false, message: 'Server error while verifying key.' });
   }
 });
@@ -305,8 +348,8 @@ async function fetchImageBase64(promptText, width, height, seed) {
 
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { prompt, aspectRatio = '1:1' } = req.body;
-    if (!prompt || !prompt.trim()) {
+    const { prompt, aspectRatio = '1:1' } = req.body || {};
+    if (!prompt || !String(prompt).trim()) {
       return res.status(400).json({ error: 'Please enter an image description!' });
     }
 
@@ -315,11 +358,11 @@ app.post('/api/generate-image', async (req, res) => {
     if (aspectRatio === '16:9') { width = 1280; height = 720; }
     if (aspectRatio === '9:16') { width = 720; height = 1280; }
 
-    let enhancedPrompt = prompt.trim();
+    let enhancedPrompt = String(prompt).trim();
     try {
       const enhanceRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${prompt.trim()}"`
+        contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${enhancedPrompt}"`
       });
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
     } catch {}
@@ -335,31 +378,32 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/generate-video', async (req, res) => {
   try {
-    const { prompt, aspectRatio = '16:9', language = 'Pure English' } = req.body;
-    if (!prompt || !prompt.trim()) {
+    const { prompt, aspectRatio = '16:9', language = 'Pure English' } = req.body || {};
+    if (!prompt || !String(prompt).trim()) {
       return res.status(400).json({ error: 'Please enter a video prompt!' });
     }
 
+    const cleanPrompt = String(prompt).trim();
     let width = 1280;
     let height = 720;
     if (aspectRatio === '9:16') { width = 720; height = 1280; }
     if (aspectRatio === '1:1') { width = 960; height = 960; }
 
     let scenes = [
-      `${prompt.trim()}, wide establishing cinematic shot, dramatic volumetric lighting, 8k photorealistic`,
-      `${prompt.trim()}, dynamic close-up action angle, shallow depth of field, cinematic color grading, 8k`,
-      `${prompt.trim()}, epic finale shot, glowing atmosphere, ultra detailed masterpiece, 8k`
+      `${cleanPrompt}, wide establishing cinematic shot, dramatic volumetric lighting, 8k photorealistic`,
+      `${cleanPrompt}, dynamic close-up action angle, shallow depth of field, cinematic color grading, 8k`,
+      `${cleanPrompt}, epic finale shot, glowing atmosphere, ultra detailed masterpiece, 8k`
     ];
-    let caption = prompt.trim();
+    let caption = cleanPrompt;
 
     try {
       const planRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `You are an AI Film Director. Create a 3-shot visual sequence for this video prompt: "${prompt.trim()}".
+        contents: `You are an AI Film Director. Create a 3-shot visual sequence for this video prompt: "${cleanPrompt}".
 Return ONLY valid JSON in this exact format (no markdown backticks):
 {"scenes":["detailed English visual prompt for shot 1","detailed English visual prompt for shot 2","detailed English visual prompt for shot 3"],"caption":"A short punchy 1-sentence cinematic subtitle in ${language}"}`
       });
-      const cleaned = planRes.text.replace(/```json|```/g, '').trim();
+      const cleaned = (planRes.text || '').replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleaned);
       if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) scenes = parsed.scenes.slice(0, 3);
       if (parsed.caption) caption = parsed.caption;
@@ -380,12 +424,12 @@ Return ONLY valid JSON in this exact format (no markdown backticks):
 
 app.post('/api/generate-audio', async (req, res) => {
   try {
-    const { text, targetLang = 'bn', gender = 'female', mode = 'tts' } = req.body;
-    if (!text || !text.trim()) {
+    const { text, targetLang = 'bn', gender = 'female', mode = 'tts' } = req.body || {};
+    if (!text || !String(text).trim()) {
       return res.status(400).json({ error: 'Please enter text or script to generate audio!' });
     }
 
-    let finalScript = text.trim();
+    let finalScript = String(text).trim();
     const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
     const langLabel = langNames[targetLang] || 'Bengali';
 
@@ -433,9 +477,9 @@ app.post('/api/generate', async (req, res) => {
     mode = 'chat',
     fileData = null,
     fileMime = null
-  } = req.body;
+  } = req.body || {};
 
-  if ((!prompt || prompt.trim() === '') && !fileData) {
+  if ((!prompt || String(prompt).trim() === '') && !fileData) {
     return res.status(400).json({ error: 'Please enter your topic, prompt, or upload a file!' });
   }
 
@@ -518,7 +562,7 @@ Respond in ${language} (if the user writes in pure English, reply in clear Engli
   if (fileData && fileMime) {
     contents.push({ inlineData: { data: fileData, mimeType: fileMime } });
   }
-  contents.push(prompt && prompt.trim() ? prompt.trim() : 'Analyze this uploaded file and give the single best complete explanation.');
+  contents.push(prompt && String(prompt).trim() ? String(prompt).trim() : 'Analyze this uploaded file and give the single best complete explanation.');
 
   for (const modelName of MODELS) {
     try {
