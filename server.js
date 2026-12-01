@@ -3,45 +3,51 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
-const googleTTS = require('google-tts-api');
+const Razorpay = require('razorpay');
+const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '20mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Initialize Google Gemini API
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-// Firebase Realtime Database URL
 const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').replace(/\/$/, '');
 
-// Tiered VIP Keys Mapping
-const VIP_KEY_PLANS = {
-  // Chat Pro Pass (₹49)
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const razorpay = (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET)
+  ? new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET })
+  : null;
+
+const PLAN_CATALOG = {
+  chat: { name: 'Chat Pro Pass (1 Year)', amountInr: 49, plans: ['chat'] },
+  image: { name: 'Image Pro Pass (1 Year)', amountInr: 79, plans: ['image'] },
+  audio: { name: 'Audio & Dubbing Pass (1 Year)', amountInr: 139, plans: ['audio'] },
+  video: { name: 'Video Generation Pass (1 Year)', amountInr: 199, plans: ['video'] },
+  all: { name: 'All-in-One VIP Bundle (1 Year)', amountInr: 299, plans: ['chat', 'image', 'audio', 'video'] }
+};
+
+const DEVELOPER_VIP_KEYS = {
   CHATPRO49: ['chat'],
-  CHAT49: ['chat'],
-  // Image Pro Pass (₹79)
   IMGPRO79: ['image'],
-  IMAGE79: ['image'],
-  // Audio & Dubbing Pass (₹139)
   AUDIOPRO139: ['audio'],
-  AUDIO139: ['audio'],
-  // Video Generation Pass (₹199)
   VIDEOPRO199: ['video'],
-  VIDEO199: ['video'],
-  // All-in-One VIP Bundle (₹299)
   HOOKVIP299: ['chat', 'image', 'audio', 'video'],
-  ALLINONE299: ['chat', 'image', 'audio', 'video'],
-  VAMPIRE99: ['chat', 'image', 'audio', 'video'],
-  HOOKPRO2026: ['chat', 'image', 'audio', 'video']
+  DEVVAMPIRE: ['chat', 'image', 'audio', 'video']
 };
 
 const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 const memoryUsers = {};
+
+const NEURAL_VOICES = {
+  bn: { female: 'bn-IN-TanishaaNeural', male: 'bn-IN-BashkarNeural' },
+  hi: { female: 'hi-IN-SwaraNeural', male: 'hi-IN-MadhurNeural' },
+  en: { female: 'en-IN-NeerjaNeural', male: 'en-IN-PrabhatNeural' }
+};
 
 function emailToKey(email) {
   return crypto.createHash('md5').update(email.trim().toLowerCase()).digest('hex');
@@ -53,9 +59,7 @@ function hashPassword(password) {
 
 function normalizePlans(user) {
   const plans = new Set(Array.isArray(user.plans) ? user.plans : []);
-  if (user.isPro) {
-    ['chat', 'image', 'audio', 'video'].forEach(p => plans.add(p));
-  }
+  if (user.isPro) ['chat', 'image', 'audio', 'video'].forEach(p => plans.add(p));
   return Array.from(plans);
 }
 
@@ -80,7 +84,7 @@ async function saveUser(email, userData) {
   });
 }
 
-// Register Account
+// Auth Routes
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -99,7 +103,7 @@ app.post('/api/register', async (req, res) => {
       password: hashPassword(password),
       isPro: false,
       plans: [],
-      vipKeys: [],
+      payments: [],
       createdAt: new Date().toISOString()
     };
 
@@ -113,7 +117,6 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-// Login Account
 app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -129,19 +132,13 @@ app.post('/api/login', async (req, res) => {
     const plans = normalizePlans(user);
     return res.json({
       success: true,
-      user: {
-        name: user.name,
-        email: user.email,
-        isPro: plans.length === 4,
-        plans
-      }
+      user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
     });
   } catch {
     return res.status(500).json({ error: 'Database error while logging in.' });
   }
 });
 
-// Sync User Plans
 app.post('/api/user-status', async (req, res) => {
   try {
     const { email } = req.body;
@@ -152,29 +149,121 @@ app.post('/api/user-status', async (req, res) => {
 
     const plans = normalizePlans(user);
     return res.json({
-      user: {
-        name: user.name,
-        email: user.email,
-        isPro: plans.length === 4,
-        plans
-      }
+      user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
     });
   } catch {
     return res.status(500).json({ error: 'Sync failed' });
   }
 });
 
-// Verify Tiered VIP Key
+// STEP 1: Create Razorpay Order
+app.post('/api/create-order', async (req, res) => {
+  try {
+    if (!razorpay) {
+      return res.status(401).json({ error: 'Razorpay credentials are missing or unauthorized.' });
+    }
+
+    const { planId, amount, currency = 'INR', receipt, email } = req.body;
+    const selected = planId ? PLAN_CATALOG[planId] : null;
+    const amountPaise = selected ? selected.amountInr * 100 : Number(amount);
+
+    if (!amountPaise || Number.isNaN(amountPaise) || amountPaise < 100) {
+      return res.status(400).json({ error: 'Invalid amount. Minimum order amount is 100 paise (₹1).' });
+    }
+
+    const order = await razorpay.orders.create({
+      amount: Math.round(amountPaise),
+      currency,
+      receipt: receipt || `hm_${planId || 'custom'}_${Date.now()}`,
+      notes: { planId: planId || 'custom', email: email || 'guest' }
+    });
+
+    return res.json({
+      key_id: RAZORPAY_KEY_ID,
+      order_id: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      planName: selected ? selected.name : 'HookMaster AI Pro Pass'
+    });
+  } catch (err) {
+    console.error('Razorpay Create Order Error:', err);
+    if (err && err.statusCode === 401) {
+      return res.status(401).json({ error: 'Razorpay authentication failed. Check API keys.' });
+    }
+    return res.status(500).json({ error: 'Failed to create Razorpay order.' });
+  }
+});
+
+// STEP 3: Verify Razorpay Payment Signature
+app.post('/api/verify-payment', async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, email } = req.body;
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, message: 'Missing required payment verification fields.' });
+    }
+
+    if (!RAZORPAY_KEY_SECRET) {
+      return res.status(401).json({ success: false, message: 'Server payment secret not configured.' });
+    }
+
+    const expectedSignature = crypto
+      .createHmac('sha256', RAZORPAY_KEY_SECRET)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (expectedSignature !== razorpay_signature) {
+      return res.status(400).json({ success: false, message: 'Payment signature mismatch! Verification failed.' });
+    }
+
+    const selected = PLAN_CATALOG[planId] || PLAN_CATALOG.all;
+    let finalPlans = [...selected.plans];
+    let savedToAccount = false;
+
+    if (email) {
+      const cleanEmail = email.trim().toLowerCase();
+      const user = await getUser(cleanEmail);
+      if (user) {
+        const merged = new Set([...normalizePlans(user), ...selected.plans]);
+        finalPlans = Array.from(merged);
+        user.plans = finalPlans;
+        user.isPro = finalPlans.length === 4;
+        user.payments = user.payments || [];
+        user.payments.push({
+          planId: planId || 'all',
+          amountInr: selected.amountInr,
+          paymentId: razorpay_payment_id,
+          orderId: razorpay_order_id,
+          paidAt: new Date().toISOString()
+        });
+        await saveUser(cleanEmail, user);
+        savedToAccount = true;
+      }
+    }
+
+    return res.json({
+      success: true,
+      unlockedPlans: finalPlans,
+      savedToAccount,
+      message: `${selected.name} Activated Automatically!`
+    });
+  } catch (err) {
+    console.error('Payment Verification Error:', err);
+    return res.status(500).json({ success: false, message: 'Server error while verifying payment.' });
+  }
+});
+
+// Developer Secret VIP Key Activation
 app.post('/api/verify-key', async (req, res) => {
   try {
     const { key, email } = req.body;
     if (!key) return res.status(400).json({ valid: false, message: 'Please enter a VIP key.' });
 
     const formattedKey = key.trim().toUpperCase();
-    const unlockedPlans = VIP_KEY_PLANS[formattedKey];
+    const unlockedPlans = DEVELOPER_VIP_KEYS[formattedKey];
 
     if (!unlockedPlans) {
-      return res.status(401).json({ valid: false, message: 'Invalid VIP Key. Contact admin on WhatsApp.' });
+      return res.status(401).json({ valid: false, message: 'Invalid Developer VIP Key.' });
     }
 
     let savedToAccount = false;
@@ -188,36 +277,32 @@ app.post('/api/verify-key', async (req, res) => {
         finalPlans = Array.from(merged);
         user.plans = finalPlans;
         user.isPro = finalPlans.length === 4;
-        user.vipKeys = Array.from(new Set([...(user.vipKeys || []), formattedKey]));
         await saveUser(cleanEmail, user);
         savedToAccount = true;
       }
     }
-
-    const planNames = {
-      chat: 'Chat Pro Pass',
-      image: 'Image Pro Pass',
-      audio: 'Audio & Dubbing Pass',
-      video: 'Video Generation Pass'
-    };
-    const label = finalPlans.length === 4
-      ? 'All-in-One VIP Bundle'
-      : unlockedPlans.map(p => planNames[p]).join(' + ');
 
     return res.json({
       valid: true,
       unlockedPlans: finalPlans,
       savedToAccount,
       message: savedToAccount
-        ? `${label} Unlocked & Saved to Your Account!`
-        : `${label} Unlocked on this device! Login to save permanently.`
+        ? 'Developer VIP Pass Activated & Saved to Account!'
+        : 'Developer VIP Pass Activated on this device!'
     });
   } catch {
     return res.status(500).json({ valid: false, message: 'Server error while verifying key.' });
   }
 });
 
-// AI Image Generation Proxy (returns base64 so client canvas can stamp logo.png cleanly)
+async function fetchImageBase64(promptText, width, height, seed) {
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Image engine busy');
+  const buf = Buffer.from(await response.arrayBuffer());
+  return `data:image/jpeg;base64,${buf.toString('base64')}`;
+}
+
 app.post('/api/generate-image', async (req, res) => {
   try {
     const { prompt, aspectRatio = '1:1' } = req.body;
@@ -230,86 +315,116 @@ app.post('/api/generate-image', async (req, res) => {
     if (aspectRatio === '16:9') { width = 1280; height = 720; }
     if (aspectRatio === '9:16') { width = 720; height = 1280; }
 
-    // Enhance prompt via Gemini for ultra-sharp results
     let enhancedPrompt = prompt.trim();
     try {
       const enhanceRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `Rewrite this image idea into a vivid, detailed, photorealistic English prompt for an AI image generator (no extra text, max 45 words): "${prompt.trim()}"`
+        contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${prompt.trim()}"`
       });
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
     } catch {}
 
     const seed = Math.floor(Math.random() * 999999);
-    const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed);
 
-    const imgResponse = await fetch(imgUrl);
-    if (!imgResponse.ok) {
-      throw new Error('Image engine busy');
-    }
-
-    const arrayBuffer = await imgResponse.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString('base64');
-
-    return res.json({
-      imageBase64: `data:image/jpeg;base64,${base64}`,
-      enhancedPrompt
-    });
+    return res.json({ imageBase64, enhancedPrompt });
   } catch {
     return res.status(500).json({ error: 'Image generator is busy right now. Please try again!' });
   }
 });
 
-// AI Audio (.mp3) TTS & Multi-Language Dubbing Generator
+app.post('/api/generate-video', async (req, res) => {
+  try {
+    const { prompt, aspectRatio = '16:9', language = 'Pure English' } = req.body;
+    if (!prompt || !prompt.trim()) {
+      return res.status(400).json({ error: 'Please enter a video prompt!' });
+    }
+
+    let width = 1280;
+    let height = 720;
+    if (aspectRatio === '9:16') { width = 720; height = 1280; }
+    if (aspectRatio === '1:1') { width = 960; height = 960; }
+
+    let scenes = [
+      `${prompt.trim()}, wide establishing cinematic shot, dramatic volumetric lighting, 8k photorealistic`,
+      `${prompt.trim()}, dynamic close-up action angle, shallow depth of field, cinematic color grading, 8k`,
+      `${prompt.trim()}, epic finale shot, glowing atmosphere, ultra detailed masterpiece, 8k`
+    ];
+    let caption = prompt.trim();
+
+    try {
+      const planRes = await ai.models.generateContent({
+        model: MODELS[0],
+        contents: `You are an AI Film Director. Create a 3-shot visual sequence for this video prompt: "${prompt.trim()}".
+Return ONLY valid JSON in this exact format (no markdown backticks):
+{"scenes":["detailed English visual prompt for shot 1","detailed English visual prompt for shot 2","detailed English visual prompt for shot 3"],"caption":"A short punchy 1-sentence cinematic subtitle in ${language}"}`
+      });
+      const cleaned = planRes.text.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) scenes = parsed.scenes.slice(0, 3);
+      if (parsed.caption) caption = parsed.caption;
+    } catch {}
+
+    const baseSeed = Math.floor(Math.random() * 900000);
+    const frames = await Promise.all([
+      fetchImageBase64(scenes[0], width, height, baseSeed + 1),
+      fetchImageBase64(scenes[1], width, height, baseSeed + 2),
+      fetchImageBase64(scenes[2], width, height, baseSeed + 3)
+    ]);
+
+    return res.json({ frames, scenes, caption });
+  } catch {
+    return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
+  }
+});
+
 app.post('/api/generate-audio', async (req, res) => {
   try {
-    const { text, targetLang = 'bn', mode = 'tts' } = req.body;
+    const { text, targetLang = 'bn', gender = 'female', mode = 'tts' } = req.body;
     if (!text || !text.trim()) {
       return res.status(400).json({ error: 'Please enter text or script to generate audio!' });
     }
 
     let finalScript = text.trim();
+    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
+    const langLabel = langNames[targetLang] || 'Bengali';
 
-    // If dubbing mode, translate & adapt naturally into target language first
-    if (mode === 'dubbing') {
-      const langMap = { bn: 'Bengali', hi: 'Hindi', en: 'English' };
-      const langName = langMap[targetLang] || 'Bengali';
+    for (const modelName of MODELS) {
+      try {
+        const promptInstruction = mode === 'dubbing'
+          ? `Translate and naturally dub this script into fluent, crystal-clear spoken ${langLabel} for a ${gender} voiceover. Use proper punctuation (commas, full stops/dari) for natural breathing pauses. Output ONLY the clean spoken script without any headings, labels, or markdown:\n\n${finalScript}`
+          : `Optimize this text so a ${langLabel} neural voice reads it with 100% clear, natural pronunciation and proper pauses (keep the exact meaning and language ${langLabel}, fix any awkward spelling/punctuation). Output ONLY the clean spoken text without headings or markdown:\n\n${finalScript}`;
 
-      for (const modelName of MODELS) {
-        try {
-          const dubRes = await ai.models.generateContent({
-            model: modelName,
-            contents: `Translate and naturally dub this script into spoken ${langName} for a voiceover. Output ONLY the clean spoken text without headings, brackets, or notes:\n\n${finalScript}`
-          });
-          if (dubRes.text) {
-            finalScript = dubRes.text.trim();
-            break;
-          }
-        } catch {}
-      }
+        const aiRes = await ai.models.generateContent({ model: modelName, contents: promptInstruction });
+        if (aiRes.text) {
+          finalScript = aiRes.text.trim();
+          break;
+        }
+      } catch {}
     }
 
-    // Generate downloadable MP3 chunks using google-tts-api (supports long text cleanly)
-    const results = await googleTTS.getAllAudioBase64(finalScript.slice(0, 1500), {
-      lang: targetLang,
-      slow: false,
-      host: 'https://translate.google.com',
-      timeout: 15000
-    });
+    const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
+    const voiceName = langVoices[gender] || langVoices.female;
 
-    const buffers = results.map(item => Buffer.from(item.base64, 'base64'));
-    const combinedMp3 = Buffer.concat(buffers).toString('base64');
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+
+    const { audioStream } = tts.toStream(finalScript.slice(0, 2000));
+    const chunks = [];
+    for await (const chunk of audioStream) chunks.push(chunk);
+    const mp3Buffer = Buffer.concat(chunks);
 
     return res.json({
-      audioBase64: `data:audio/mp3;base64,${combinedMp3}`,
-      scriptUsed: finalScript
+      audioBase64: `data:audio/mp3;base64,${mp3Buffer.toString('base64')}`,
+      scriptUsed: finalScript,
+      voiceUsed: voiceName
     });
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to generate MP3 audio. Please shorten text slightly and retry.' });
+    console.error('TTS Error:', err);
+    return res.status(500).json({ error: 'Voice engine failed to generate MP3. Please try again.' });
   }
 });
 
-// Main AI Endpoint supporting Chat, Hooks, Video Director, File Analyzer, Resume, Code & Talk
 app.post('/api/generate', async (req, res) => {
   const {
     prompt,
@@ -329,122 +444,96 @@ app.post('/api/generate', async (req, res) => {
   if (mode === 'talk') {
     systemInstruction = `
 You are "HookMaster AI", having a natural live voice conversation with the user.
-Keep your reply conversational, warm, clear, and concise (2 to 4 short sentences) so it sounds great when spoken aloud.
-Do NOT use markdown symbols like **, ###, or bullet points. Respond in ${language} (or match the language the user spoke in).
-`;
-  } else if (mode === 'video') {
-    systemInstruction = `
-You are an elite AI Film Director & Prompt Engineer for **Google Flow AI, Kling AI, Seedance AI, OpenAI Sora, and Adobe Firefly Video**.
-Target Language for explanations: ${language}.
-Based on the user's video idea, generate a complete production package with these exact 4 headings:
-
-### 1. Google Flow AI & Sora Cinematic Prompt (English)
-- Write a hyper-detailed, studio-grade video generation prompt specifying subject, 35mm/IMAX lens, camera movement (dolly zoom, tracking shot, FPV drone), volumetric lighting, color grading, and 60fps photorealism.
-
-### 2. Kling AI & Seedance Motion Prompt (English)
-- Write a physics-accurate motion & character-consistency prompt optimized for Kling 1.6 / Seedance (include start-to-end keyframe motion, facial micro-expressions, and negative prompt tags).
-
-### 3. Scene-by-Scene Director Storyboard (${language})
-- Break the video into 3 tight shots (0-3s Hook Shot, 3-7s Action/Reveal Shot, 7-10s Climax/CTA Shot) with camera angles and sound design cues.
-
-### 4. Voiceover & BGM Sync Script (${language})
-- Provide a crisp voiceover script and exact background music tempo/vibe to match the cuts.
+Give ONE clear, helpful, natural spoken response (2 to 4 crisp sentences) so it sounds great when read aloud.
+Do NOT use markdown symbols like **, ###, or bullet points. Respond in ${language}.
 `;
   } else if (mode === 'file') {
     systemInstruction = `
 You are "HookMaster AI", an expert Document, PDF, Study Note & Image Analyst.
-Analyze the uploaded document/image carefully based on the user's request and respond in ${language} with:
-### 1. Key Summary & Main Takeaways
-### 2. Detailed Answer / Step-by-Step Solution
-### 3. Important Action Items or Notes
+Analyze the uploaded file thoroughly and deliver ONE single, complete, crystal-clear answer in ${language} so the user immediately gets the exact solution they need:
+### 1. Executive Summary
+### 2. Complete Solution & Key Insights
+### 3. Final Takeaway
 `;
   } else if (mode === 'career') {
     systemInstruction = `
 You are "HookMaster AI", an executive HR Resume Writer & Corporate Communication Expert.
-Based on the user's details, write a polished, ATS-friendly Resume / Cover Letter / Professional Email in ${language} (default to crisp Professional English for formal resumes/emails unless Bengali/Hindi is explicitly requested) using clear headings (###).
+Deliver ONE single, polished, ready-to-use, ATS-friendly final document in ${language} (default to crisp Professional English for formal resumes/emails unless Bengali/Hindi is explicitly requested) using clean ### headings.
 `;
   } else if (mode === 'code') {
     systemInstruction = `
 You are "HookMaster AI", a senior Full-Stack Software Engineer.
-Write clean, bug-free, production-ready code with clear explanations in ${language} using ### headings and fenced code blocks.
+Deliver ONE single, complete, bug-free, production-ready code solution with brief setup steps in ${language} using ### headings and fenced code blocks.
 `;
   } else if (mode === 'analyze') {
     systemInstruction = `
 You are "HookMaster AI", an expert viral social media strategist specializing in ${platform}.
-Analyze the user's draft hook/caption critically in ${language} with:
+Analyze the user's draft critically in ${language} and provide:
 ### 1. Viral Score: [Score out of 10]
-### 2. 3 Upgraded Viral Alternatives (${language})
-### 3. Pro Retention Tip
+### 2. The #1 Best Upgraded Viral Version (${language})
+### 3. Why This Wins (Pro Retention Tip)
 `;
   } else if (mode === 'thumbnail') {
     systemInstruction = `
 You are "HookMaster AI", a viral YouTube Thumbnail & Poster designer.
-Respond with:
-### 1. 3 High-CTR AI Image Prompts (English)
-### 2. 3 Clickbait Text Overlays (${language})
-### 3. Color & Layout Tip
+Deliver ONE single highest-CTR master concept:
+### 1. #1 Best AI Thumbnail Image Prompt (English, 8K High-Contrast)
+### 2. Best Clickbait Text Overlay (${language})
+### 3. Color & Composition Blueprint
 `;
   } else if (mode === 'bio') {
     systemInstruction = `
-You are "HookMaster AI", a social media branding & naming expert. Respond in ${language} with:
-### 1. 10 Unique Usernames & Brand Names
-### 2. 3 High-Converting Profile Bios (${language})
-### 3. Highlight / Playlist Ideas
+You are "HookMaster AI", a social media branding expert. Respond in ${language} with:
+### 1. #1 Best Brandable Username & Display Name
+### 2. #1 Highest-Converting Profile Bio (${language})
+### 3. Pinned Highlight Strategy
 `;
   } else if (mode === 'timing') {
     systemInstruction = `
 You are "HookMaster AI", an algorithm & growth strategist for Indian creators on ${platform}. Respond in ${language} with:
-### 1. Best Posting Times (India - IST)
-### 2. Trending Audio & BGM Strategy
-### 3. Algorithm Boost Checklist
+### 1. #1 Peak Posting Window (India - IST)
+### 2. Best Trending Audio & Editing Formula
+### 3. 3-Step Pre-Post Boost Checklist
 `;
   } else if (mode === 'generate') {
     systemInstruction = `
 You are "HookMaster AI", an expert viral social media strategist specializing in ${platform}.
-Respond in ${language} using these 4 headings:
-### 1. 3 Viral Video Hooks (First 3-Second Attention Grabbers)
-### 2. 3 Engaging Captions
-### 3. Quick 15-Sec Script & Audio Vibe
-### 4. Top 10 Viral Hashtags
+Craft ONE single, highest-performing viral package in ${language}:
+### 1. The #1 Viral Hook (First 3-Second Scroll-Stopper)
+### 2. Ready-to-Post High-Engagement Caption (${language})
+### 3. 15-Second Shot-by-Shot Script & BGM Vibe
+### 4. Top 10 Targeted Viral Hashtags
 `;
   } else {
     systemInstruction = `
-You are "HookMaster AI", a smart, helpful, and friendly AI assistant and business growth mentor.
-Respond clearly and practically in ${language} (if the user writes in pure English, reply in clear English). Format cleanly with ### headings and bullet points.
+You are "HookMaster AI", an elite AI assistant and growth mentor.
+Deliver ONE single, comprehensive, well-structured, best-in-class answer that directly solves the user's request without filler.
+Respond in ${language} (if the user writes in pure English, reply in clear English). Format cleanly with ### headings and bullet points.
 `;
   }
 
+  systemInstruction += '\nCRITICAL RULE: Never use religion-specific greetings like "Assalamu Alaikum", "Namaskar", or "Adab". Start directly with the high-value answer or use a neutral greeting like "Hello!" or "হ্যালো!".';
+
   const contents = [];
   if (fileData && fileMime) {
-    contents.push({
-      inlineData: {
-        data: fileData,
-        mimeType: fileMime
-      }
-    });
+    contents.push({ inlineData: { data: fileData, mimeType: fileMime } });
   }
-  contents.push(prompt && prompt.trim() ? prompt.trim() : 'Analyze this uploaded file in detail.');
+  contents.push(prompt && prompt.trim() ? prompt.trim() : 'Analyze this uploaded file and give the single best complete explanation.');
 
   for (const modelName of MODELS) {
     try {
       const response = await ai.models.generateContent({
         model: modelName,
         contents,
-        config: {
-          systemInstruction,
-          temperature: mode === 'talk' ? 0.7 : 0.85
-        }
+        config: { systemInstruction, temperature: mode === 'talk' ? 0.65 : 0.75 }
       });
-
       return res.json({ reply: response.text });
     } catch (error) {
       console.warn(`${modelName} failed (${error.status || 'Error'}), trying fallback...`);
     }
   }
 
-  res.status(500).json({
-    error: 'All AI models are currently busy. Please try again in a few seconds!'
-  });
+  res.status(500).json({ error: 'All AI models are currently busy. Please try again in a few seconds!' });
 });
 
 app.get('*', (req, res) => {

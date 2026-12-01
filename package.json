@@ -1,7 +1,7 @@
 {
   "name": "viral-hook-ai",
-  "version": "2.0.0",
-  "description": "HookMaster AI - All-in-One AI Chat, Image, Audio/Dubbing & Video Director Studio",
+  "version": "3.0.0",
+  "description": "HookMaster AI - All-in-One AI Chat, HD Image, Neural Audio/Dubbing & AI Video Studio",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -11,6 +11,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "google-tts-api": "^2.0.2"
+    "msedge-tts": "^2.0.4",
+    "razorpay": "^2.9.8"
   }
 }

@@ -206,10 +206,10 @@
       overflow: hidden;
       border: 1px solid var(--border);
       background: #090d16;
-      max-width: 420px;
+      max-width: 440px;
     }
 
-    .generated-img-wrap img {
+    .generated-img-wrap img, .generated-img-wrap video {
       width: 100%;
       display: block;
     }
@@ -448,55 +448,27 @@
     .modal-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; color: var(--gold); }
     .modal-desc { color: var(--text-muted); font-size: 0.84rem; margin-bottom: 12px; line-height: 1.45; }
 
-    /* Pricing Grid */
-    .plan-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
+    .plan-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
     .plan-card {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
-
     .plan-card.bundle {
       background: linear-gradient(135deg, rgba(255, 46, 99, 0.16), rgba(251, 191, 36, 0.16));
       border-color: var(--gold);
     }
-
     .plan-info h4 { font-size: 0.9rem; color: #fff; margin-bottom: 2px; }
     .plan-card.bundle .plan-info h4 { color: var(--gold); }
     .plan-info p { font-size: 0.74rem; color: var(--text-muted); line-height: 1.3; }
 
     .plan-buy-btn {
-      background: var(--green);
-      color: #000;
-      font-weight: 700;
-      text-decoration: none;
-      padding: 7px 11px;
-      border-radius: 8px;
-      font-size: 0.78rem;
-      white-space: nowrap;
-      flex-shrink: 0;
+      background: var(--green); color: #000; font-weight: 700;
+      text-decoration: none; padding: 7px 11px; border-radius: 8px;
+      font-size: 0.78rem; white-space: nowrap; flex-shrink: 0;
     }
-
-    .plan-card.bundle .plan-buy-btn {
-      background: var(--gold);
-    }
-
-    .plan-buy-btn.unlocked {
-      background: #374151;
-      color: #34d399;
-      pointer-events: none;
-    }
+    .plan-card.bundle .plan-buy-btn { background: var(--gold); }
+    .plan-buy-btn.unlocked { background: #374151; color: #34d399; pointer-events: none; }
 
     .vip-box { border-top: 1px solid var(--border); padding-top: 12px; }
     .vip-box label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
@@ -557,10 +529,10 @@
 
   <div class="chips-bar">
     <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image</div>
-    <div class="chip" onclick="useChip('Hello! Let us talk about growing my YouTube channel.', 'talk')">Talk with AI</div>
+    <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">AI Video</div>
     <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3</div>
     <div class="chip" onclick="useChip('Welcome to our official creator studio, subscribe now!', 'dubbing')">AI Dubbing</div>
-    <div class="chip" onclick="useChip('Cinematic drone shot flying through futuristic Kolkata at night', 'video')">Video Director</div>
+    <div class="chip" onclick="useChip('হ্যালো! আজ আমরা ভিডিও এডিটিং নিয়ে কথা বলব।', 'talk')">Talk with AI</div>
     <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Viral Hooks</div>
     <div class="chip" onclick="useChip('Write a professional resume for a fresher software developer', 'career')">Resume / CV</div>
   </div>
@@ -569,7 +541,7 @@
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
       <p style="margin-top:5px; color: var(--text-muted);">
-        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>.MP3 Audio & Dubbing</strong> (1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>Flow/Kling/Seedance/Sora Video Director</strong> (1/day free).
+        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>Neural .MP3 Audio & Dubbing</strong> (Male/Female voices, 1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>AI Video Generator</strong> (1/day free).
       </p>
     </div>
   </div>
@@ -590,10 +562,10 @@
           <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
             <option value="chat" selected>Mode: AI Chat</option>
             <option value="image">Mode: AI Image (HD)</option>
-            <option value="talk">Mode: Talk with AI</option>
+            <option value="video">Mode: AI Video (MP4/WebM)</option>
             <option value="tts">Mode: Audio (.MP3)</option>
             <option value="dubbing">Mode: AI Dubbing (.MP3)</option>
-            <option value="video">Mode: Video Director</option>
+            <option value="talk">Mode: Talk with AI</option>
             <option value="file">Mode: PDF / Img Analyzer</option>
             <option value="generate">Mode: Viral Hooks</option>
             <option value="career">Mode: Resume & Email</option>
@@ -618,9 +590,14 @@
           </select>
 
           <select id="voice-lang-select" class="filter-select" style="display:none;">
-            <option value="bn">Voice: Bengali (.mp3)</option>
-            <option value="hi">Voice: Hindi (.mp3)</option>
-            <option value="en">Voice: English (.mp3)</option>
+            <option value="bn">Audio Lang: Bengali (বাংলা)</option>
+            <option value="hi">Audio Lang: Hindi (हिन्दी)</option>
+            <option value="en">Audio Lang: English</option>
+          </select>
+
+          <select id="voice-gender-select" class="filter-select" style="display:none;">
+            <option value="female">Voice: Female</option>
+            <option value="male">Voice: Male</option>
           </select>
 
           <select id="platform-select" class="filter-select" style="display:none;">
@@ -701,7 +678,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
-            <p>Unlimited .MP3 TTS, Multi-Language Dubbing & Continuous Talk with AI (Free: 1 .mp3 + 10 voice msgs/day)</p>
+            <p>Unlimited Neural .MP3 TTS, Multi-Language Dubbing (Male/Female) & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
           </div>
           <a id="buy-audio" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Audio%20%26%20Dubbing%20Pass%20(%E2%82%B9139%20/%201%20Year)." target="_blank">Buy ₹139</a>
         </div>
@@ -709,7 +686,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>4. Video Generation — ₹199 / Year</h4>
-            <p>Unlimited Flow AI, Kling, Seedance & Sora Director Studio + No Watermark (Free: 1/day + Watermark)</p>
+            <p>Unlimited AI Video Generation + 100% Watermark-Free Export (Free: 1/day with watermark)</p>
           </div>
           <a id="buy-video" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Video%20Generation%20Pass%20(%E2%82%B9199%20/%201%20Year)." target="_blank">Buy ₹199</a>
         </div>
@@ -776,17 +753,9 @@
       document.getElementById('install-btn').style.display = 'none';
     }
 
-    function hasPlan(planName) {
-      return userPlans.includes(planName);
-    }
-
-    function isFullVip() {
-      return ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p));
-    }
-
-    function getTodayString() {
-      return new Date().toISOString().split('T')[0];
-    }
+    function hasPlan(planName) { return userPlans.includes(planName); }
+    function isFullVip() { return ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p)); }
+    function getTodayString() { return new Date().toISOString().split('T')[0]; }
 
     function getUsage() {
       const today = getTodayString();
@@ -884,11 +853,7 @@
 
     function updateAuthUI() {
       const authBtn = document.getElementById('auth-btn');
-      if (currentUser) {
-        authBtn.textContent = `Hi, ${currentUser.name.split(' ')[0]}`;
-      } else {
-        authBtn.textContent = 'Login';
-      }
+      authBtn.textContent = currentUser ? `Hi, ${currentUser.name.split(' ')[0]}` : 'Login';
     }
 
     function openAuthModal() {
@@ -979,7 +944,7 @@
     }
 
     function shareApp() {
-      const shareText = "Check out HookMaster AI Studio! AI Chat, HD Image Generator, .MP3 Audio & Dubbing, Talk with AI & Video Director: " + window.location.origin;
+      const shareText = "Check out HookMaster AI Studio! AI Chat, HD Image Generator, Neural .MP3 Audio & Dubbing, Talk with AI & AI Video Generator: " + window.location.origin;
       if (navigator.share) {
         navigator.share({ title: 'HookMaster AI', text: shareText, url: window.location.origin }).catch(() => {});
       } else {
@@ -994,29 +959,36 @@
       const platformSelect = document.getElementById('platform-select');
       const aspectSelect = document.getElementById('aspect-select');
       const voiceLangSelect = document.getElementById('voice-lang-select');
+      const voiceGenderSelect = document.getElementById('voice-gender-select');
 
       platformSelect.style.display = 'none';
       aspectSelect.style.display = 'none';
       voiceLangSelect.style.display = 'none';
+      voiceGenderSelect.style.display = 'none';
 
       if (mode === 'image') {
         input.placeholder = 'Describe the HD image you want to generate...';
         sendBtn.textContent = 'Create Img';
         aspectSelect.style.display = 'inline-block';
+      } else if (mode === 'video') {
+        input.placeholder = 'Describe your video scene to generate an AI video...';
+        sendBtn.textContent = 'Make Video';
+        aspectSelect.style.display = 'inline-block';
       } else if (mode === 'tts') {
-        input.placeholder = 'Paste text/script to convert into .MP3 audio...';
+        input.placeholder = 'Enter text/script to convert into clear .MP3 audio...';
         sendBtn.textContent = 'Make .MP3';
         voiceLangSelect.style.display = 'inline-block';
+        voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'dubbing') {
         input.placeholder = 'Enter text/dialogue to dub into selected language (.MP3)...';
         sendBtn.textContent = 'Dub .MP3';
         voiceLangSelect.style.display = 'inline-block';
+        voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'talk') {
         input.placeholder = 'Tap Mic to talk continuously with AI or type here...';
         sendBtn.textContent = 'Speak';
-      } else if (mode === 'video') {
-        input.placeholder = 'Describe video scene for Flow AI, Kling, Seedance & Sora...';
-        sendBtn.textContent = 'Direct';
+        voiceLangSelect.style.display = 'inline-block';
+        voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'file') {
         input.placeholder = 'Attach PDF/Image (+ File) & ask your question...';
         sendBtn.textContent = 'Analyze';
@@ -1044,11 +1016,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         const base64 = reader.result.split(',')[1];
-        attachedFile = {
-          name: file.name,
-          mime: file.type || 'application/pdf',
-          data: base64
-        };
+        attachedFile = { name: file.name, mime: file.type || 'application/pdf', data: base64 };
         document.getElementById('file-name-label').textContent = `Attached: ${file.name}`;
         document.getElementById('file-preview-bar').style.display = 'flex';
         if (document.getElementById('mode-select').value === 'chat') {
@@ -1065,39 +1033,128 @@
       document.getElementById('file-preview-bar').style.display = 'none';
     }
 
-    function applyBottomRightWatermark(imageDataUrl) {
-      return new Promise((resolve) => {
-        const baseImg = new Image();
-        baseImg.crossOrigin = 'anonymous';
-        baseImg.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = baseImg.width;
-          canvas.height = baseImg.height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(baseImg, 0, 0);
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
 
-          const logoImg = new Image();
-          logoImg.crossOrigin = 'anonymous';
-          logoImg.onload = () => {
-            const logoWidth = Math.round(canvas.width * 0.14);
-            const logoHeight = Math.round((logoImg.height / logoImg.width) * logoWidth);
-            const padding = Math.round(canvas.width * 0.025);
-            const x = canvas.width - logoWidth - padding;
-            const y = canvas.height - logoHeight - padding;
+    // Stamp public/logo.png on bottom-right for Free Tier image users
+    async function applyBottomRightWatermark(imageDataUrl) {
+      try {
+        const baseImg = await loadImageElement(imageDataUrl);
+        const canvas = document.createElement('canvas');
+        canvas.width = baseImg.width;
+        canvas.height = baseImg.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(baseImg, 0, 0);
 
+        const logoImg = await loadImageElement('/logo.png');
+        const logoWidth = Math.round(canvas.width * 0.14);
+        const logoHeight = Math.round((logoImg.height / logoImg.width) * logoWidth);
+        const padding = Math.round(canvas.width * 0.025);
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(logoImg, canvas.width - logoWidth - padding, canvas.height - logoHeight - padding, logoWidth, logoHeight);
+        ctx.restore();
+
+        return canvas.toDataURL('image/png');
+      } catch {
+        return imageDataUrl;
+      }
+    }
+
+    // Render 3 AI keyframes into a smooth playable & downloadable video with bottom-right logo.png
+    async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark) {
+      const images = await Promise.all(frameUrls.map(loadImageElement));
+      let logoImg = null;
+      if (addWatermark) {
+        try { logoImg = await loadImageElement('/logo.png'); } catch {}
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = images[0].width;
+      canvas.height = images[0].height;
+      const ctx = canvas.getContext('2d');
+
+      const stream = canvas.captureStream(30);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3500000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+      const donePromise = new Promise((resolve) => {
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          resolve(URL.createObjectURL(blob));
+        };
+      });
+
+      recorder.start();
+      const totalDuration = 6000; // 6-second smooth 3-shot cinematic clip
+      const sceneDuration = totalDuration / images.length;
+      const startTime = performance.now();
+
+      await new Promise((resolve) => {
+        function drawFrame(now) {
+          const elapsed = now - startTime;
+          if (elapsed >= totalDuration) {
+            resolve();
+            return;
+          }
+
+          const sceneIdx = Math.min(images.length - 1, Math.floor(elapsed / sceneDuration));
+          const sceneProgress = (elapsed % sceneDuration) / sceneDuration;
+          const img = images[sceneIdx];
+
+          // Smooth Ken Burns zoom & pan motion
+          const scale = 1.0 + sceneProgress * 0.12;
+          const drawW = canvas.width * scale;
+          const drawH = canvas.height * scale;
+          const offsetX = (canvas.width - drawW) * (sceneIdx % 2 === 0 ? sceneProgress : 1 - sceneProgress);
+          const offsetY = (canvas.height - drawH) * 0.5;
+
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+          // Subtle bottom gradient + cinematic subtitle
+          const grad = ctx.createLinearGradient(0, canvas.height * 0.72, 0, canvas.height);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, canvas.height * 0.72, canvas.width, canvas.height * 0.28);
+
+          if (captionText) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `600 ${Math.round(canvas.width * 0.026)}px Segoe UI, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText(captionText.slice(0, 75), canvas.width * 0.5, canvas.height * 0.92);
+          }
+
+          // Bottom-right Vampire logo.png watermark for Free Tier
+          if (addWatermark && logoImg) {
+            const lw = Math.round(canvas.width * 0.13);
+            const lh = Math.round((logoImg.height / logoImg.width) * lw);
+            const pad = Math.round(canvas.width * 0.025);
             ctx.save();
             ctx.globalAlpha = 0.85;
-            ctx.drawImage(logoImg, x, y, logoWidth, logoHeight);
+            ctx.drawImage(logoImg, canvas.width - lw - pad, canvas.height - lh - pad, lw, lh);
             ctx.restore();
+          }
 
-            resolve(canvas.toDataURL('image/png'));
-          };
-          logoImg.onerror = () => resolve(imageDataUrl);
-          logoImg.src = '/logo.png';
-        };
-        baseImg.onerror = () => resolve(imageDataUrl);
-        baseImg.src = imageDataUrl;
+          requestAnimationFrame(drawFrame);
+        }
+        requestAnimationFrame(drawFrame);
       });
+
+      recorder.stop();
+      return await donePromise;
     }
 
     function useChip(topic, mode = 'generate') {
@@ -1107,9 +1164,7 @@
       generateContent();
     }
 
-    function handleKeyPress(e) {
-      if (e.key === 'Enter') generateContent();
-    }
+    function handleKeyPress(e) { if (e.key === 'Enter') generateContent(); }
 
     function startVoiceInput(autoContinue = false) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1125,10 +1180,13 @@
         return;
       }
 
+      const voiceLang = document.getElementById('voice-lang-select').value;
+      const langLocale = { bn: 'bn-IN', hi: 'hi-IN', en: 'en-IN' }[voiceLang] || 'bn-IN';
+
       const micBtn = document.getElementById('mic-btn');
       const input = document.getElementById('topic-input');
       const recognition = new SpeechRecognition();
-      recognition.lang = 'en-IN';
+      recognition.lang = langLocale;
       recognition.interimResults = false;
 
       if (mode === 'talk') talkSessionActive = true;
@@ -1139,11 +1197,8 @@
       };
 
       recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        input.value = transcript;
-        if (mode === 'talk' || autoContinue) {
-          generateContent(true);
-        }
+        input.value = event.results[0][0].transcript;
+        if (mode === 'talk' || autoContinue) generateContent(true);
       };
 
       recognition.onerror = () => {
@@ -1160,18 +1215,40 @@
       recognition.start();
     }
 
-    function speakAndMaybeContinue(text, continueListening = false) {
-      if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
-      utterance.lang = 'en-IN';
-      utterance.rate = 1.02;
-      utterance.onend = () => {
-        if (continueListening && talkSessionActive && canUseBucket('talk')) {
-          setTimeout(() => startVoiceInput(true), 450);
+    // Play crystal-clear Neural MP3 voice in Talk with AI mode (respecting Male/Female & Language)
+    async function speakNeuralAndMaybeContinue(text, continueListening = false) {
+      const targetLang = document.getElementById('voice-lang-select').value;
+      const gender = document.getElementById('voice-gender-select').value;
+      try {
+        const res = await fetch('/api/generate-audio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, targetLang, gender, mode: 'tts' })
+        });
+        const data = await res.json();
+        if (res.ok && data.audioBase64) {
+          const audio = new Audio(data.audioBase64);
+          audio.onended = () => {
+            if (continueListening && talkSessionActive && canUseBucket('talk')) {
+              setTimeout(() => startVoiceInput(true), 400);
+            }
+          };
+          audio.play();
+          return;
         }
-      };
-      window.speechSynthesis.speak(utterance);
+      } catch {}
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
+        utterance.lang = { bn: 'bn-IN', hi: 'hi-IN', en: 'en-IN' }[targetLang] || 'bn-IN';
+        utterance.onend = () => {
+          if (continueListening && talkSessionActive && canUseBucket('talk')) {
+            setTimeout(() => startVoiceInput(true), 400);
+          }
+        };
+        window.speechSynthesis.speak(utterance);
+      }
     }
 
     function toggleSpeakText(text, btn) {
@@ -1182,7 +1259,7 @@
         return;
       }
       const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
-      utterance.lang = 'en-IN';
+      utterance.lang = 'bn-IN';
       utterance.onend = () => { btn.textContent = 'Listen Voice'; };
       btn.textContent = 'Stop Voice';
       window.speechSynthesis.speak(utterance);
@@ -1280,6 +1357,30 @@
           msgDiv.appendChild(actionBar);
         }
 
+        if (extraMedia && extraMedia.videoUrl) {
+          const wrap = document.createElement('div');
+          wrap.className = 'generated-img-wrap';
+          const vid = document.createElement('video');
+          vid.src = extraMedia.videoUrl;
+          vid.controls = true;
+          vid.autoplay = true;
+          vid.loop = true;
+          vid.muted = true;
+          vid.playsInline = true;
+          wrap.appendChild(vid);
+          msgDiv.appendChild(wrap);
+
+          const actionBar = document.createElement('div');
+          actionBar.className = 'action-bar';
+          const dlVid = document.createElement('a');
+          dlVid.className = 'download-btn';
+          dlVid.href = extraMedia.videoUrl;
+          dlVid.download = `HookMaster_AI_Video_${Date.now()}.webm`;
+          dlVid.textContent = extraMedia.isWatermarked ? 'Download Video (Watermarked)' : 'Download Clean HD Video';
+          actionBar.appendChild(dlVid);
+          msgDiv.appendChild(actionBar);
+        }
+
         if (extraMedia && extraMedia.audioUrl) {
           const audioEl = document.createElement('audio');
           audioEl.controls = true;
@@ -1335,12 +1436,12 @@
       return msgDiv;
     }
 
-    function showTypingLoader() {
+    function showTypingLoader(statusText = '') {
       const chatBox = document.getElementById('chat-box');
       const loaderDiv = document.createElement('div');
       loaderDiv.className = 'message ai-msg';
       loaderDiv.id = 'typing-loader';
-      loaderDiv.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+      loaderDiv.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div>${statusText ? `<div style="font-size:0.78rem;color:#9ca3af;margin-top:4px;">${statusText}</div>` : ''}`;
       chatBox.appendChild(loaderDiv);
       chatBox.scrollTop = chatBox.scrollHeight;
     }
@@ -1368,6 +1469,7 @@
       const mode = document.getElementById('mode-select').value;
       const aspectRatio = document.getElementById('aspect-select').value;
       const targetLang = document.getElementById('voice-lang-select').value;
+      const gender = document.getElementById('voice-gender-select').value;
       const prompt = input.value.trim();
 
       if (!prompt && !attachedFile) return;
@@ -1384,7 +1486,7 @@
           image: 'Daily 3 free images used! Upgrade Image Pro Pass (₹79/yr) for unlimited watermark-free HD images.',
           audio: 'Daily 1 free .MP3 audio used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited .MP3 & Dubbing.',
           talk: 'Daily 10 free continuous voice turns used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited Talk with AI.',
-          video: 'Daily 1 free Video Director script used! Upgrade Video Pass (₹199/yr) for unlimited Flow/Kling/Seedance/Sora.'
+          video: 'Daily 1 free AI Video used! Upgrade Video Generation Pass (₹199/yr) for unlimited watermark-free AI videos.'
         };
         openProModal(msgs[bucket]);
         return;
@@ -1394,9 +1496,10 @@
       appendMessage(displayPrompt, true);
       input.value = '';
       sendBtn.disabled = true;
-      showTypingLoader();
+      showTypingLoader(mode === 'video' ? 'Rendering 3 cinematic AI scenes & compiling video (takes ~10s)...' : '');
 
       try {
+        // 1. HD Image Generation
         if (mode === 'image') {
           const res = await fetch('/api/generate-image', {
             method: 'POST',
@@ -1414,7 +1517,7 @@
 
             if (!hasPlan('image')) incrementUsage('image');
             appendMessage(
-              `**Prompt:** ${data.enhancedPrompt}`,
+              `**Master Prompt:** ${data.enhancedPrompt}`,
               false,
               '',
               {
@@ -1429,19 +1532,53 @@
           return;
         }
 
+        // 2. Real Playable & Downloadable AI Video Generation
+        if (mode === 'video') {
+          const res = await fetch('/api/generate-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt, aspectRatio, language })
+          });
+          const data = await res.json();
+
+          if (res.ok && data.frames && data.frames.length > 0) {
+            const isWatermarked = !hasPlan('video');
+            const videoUrl = await renderCinematicVideoFromFrames(data.frames, data.caption, isWatermarked);
+            removeTypingLoader();
+
+            if (!hasPlan('video')) incrementUsage('video');
+            appendMessage(
+              `### AI Generated Cinematic Video\n**Scene Sequence:** ${data.caption}`,
+              false,
+              '',
+              {
+                videoUrl,
+                isWatermarked,
+                watermarkBadge: isWatermarked ? 'Free Preview (Vampire Logo Watermark Applied) — Upgrade Video Pass ₹199/yr to remove' : null
+              }
+            );
+          } else {
+            removeTypingLoader();
+            appendMessage(`Error: ${data.error || 'Video generation failed.'}`, false);
+          }
+          return;
+        }
+
+        // 3. Crystal-Clear Neural Audio (.MP3) & Dubbing with Male/Female Voice
         if (mode === 'tts' || mode === 'dubbing') {
           const res = await fetch('/api/generate-audio', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: prompt, targetLang, mode })
+            body: JSON.stringify({ text: prompt, targetLang, gender, mode })
           });
           const data = await res.json();
           removeTypingLoader();
 
           if (res.ok && data.audioBase64) {
             if (!hasPlan('audio')) incrementUsage('audio');
+            const genderLabel = gender === 'male' ? 'Male Neural Voice' : 'Female Neural Voice';
             appendMessage(
-              `### ${mode === 'dubbing' ? 'Dubbed Voiceover Script' : 'Generated .MP3 Voice Script'}\n${data.scriptUsed}`,
+              `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated .MP3 Audio'} (${genderLabel})\n${data.scriptUsed}`,
               false,
               data.scriptUsed,
               { audioUrl: data.audioBase64 }
@@ -1452,6 +1589,7 @@
           return;
         }
 
+        // 4. All Text, Talk with AI, File Analyzer, Career, Code & Creator Modes
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1471,21 +1609,13 @@
 
         if (res.ok && data.reply) {
           if (bucket === 'talk' && !hasPlan('audio')) incrementUsage('talk');
-          else if (bucket === 'video' && !hasPlan('video')) incrementUsage('video');
           else if (bucket === 'chat' && !hasPlan('chat')) incrementUsage('chat');
 
-          const isVideoFree = mode === 'video' && !hasPlan('video');
-          appendMessage(
-            data.reply,
-            false,
-            data.reply,
-            isVideoFree ? { watermarkBadge: 'HookMaster AI Free Watermark Edition — Upgrade Video Pass (₹199/yr) for Clean Studio Export' } : null
-          );
-
+          appendMessage(data.reply, false, data.reply);
           saveToHistory(displayPrompt, language, mode.toUpperCase(), mode, data.reply);
 
           if (mode === 'talk') {
-            speakAndMaybeContinue(data.reply, fromContinuousTalk || talkSessionActive);
+            speakNeuralAndMaybeContinue(data.reply, fromContinuousTalk || talkSessionActive);
           }
         } else {
           appendMessage(`Error: ${data.error || 'Something went wrong.'}`, false);
@@ -1504,7 +1634,7 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('chat-box').innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next image, .MP3 voiceover, video director prompt, or question.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next HD image, AI video, .MP3 voiceover, or question.</p>
         </div>
       `;
     }
