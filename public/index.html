@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ff2e63" />
   <link rel="manifest" href="/manifest.json" />
   <title>HookMaster AI - All-in-One Creator, Audio, Image & Video Studio</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
       --bg-dark: #0b0f19;
@@ -464,6 +465,7 @@
 
     .plan-buy-btn {
       background: var(--green); color: #000; font-weight: 700;
+      border: none; cursor: pointer;
       text-decoration: none; padding: 7px 11px; border-radius: 8px;
       font-size: 0.78rem; white-space: nowrap; flex-shrink: 0;
     }
@@ -532,7 +534,7 @@
     <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">AI Video</div>
     <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3</div>
     <div class="chip" onclick="useChip('Welcome to our official creator studio, subscribe now!', 'dubbing')">AI Dubbing</div>
-    <div class="chip" onclick="useChip('হ্যালো! আজ আমরা ভিডিও এডিটিং নিয়ে কথা বলব।', 'talk')">Talk with AI</div>
+    <div class="chip" onclick="useChip('হ্যালো! আজ আমরা ভিডিও এডিটিং নিয়ে কথা বলব।', 'talk')">Talk with AI</div>
     <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Viral Hooks</div>
     <div class="chip" onclick="useChip('Write a professional resume for a fresher software developer', 'career')">Resume / CV</div>
   </div>
@@ -725,9 +727,11 @@
     const LIMITS = { chat: 20, image: 3, audio: 1, talk: 10, video: 1 };
 
     let currentUser = JSON.parse(localStorage.getItem('hookmaster_user') || 'null');
-    let userPlans = JSON.parse(localStorage.getItem('hookmaster_plans') || '[]');
-    if (localStorage.getItem('hookmaster_pro') === 'true' && userPlans.length < 4) {
-      userPlans = ['chat', 'image', 'audio', 'video'];
+    let userPlans = currentUser ? JSON.parse(localStorage.getItem('hookmaster_plans') || '[]') : [];
+
+    if (!currentUser) {
+      localStorage.removeItem('hookmaster_plans');
+      localStorage.removeItem('hookmaster_pro');
     }
 
     let authMode = 'login';
@@ -753,8 +757,14 @@
       document.getElementById('install-btn').style.display = 'none';
     }
 
-    function hasPlan(planName) { return userPlans.includes(planName); }
-    function isFullVip() { return ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p)); }
+    function hasPlan(planName) {
+      return Boolean(currentUser) && userPlans.includes(planName);
+    }
+
+    function isFullVip() {
+      return Boolean(currentUser) && ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p));
+    }
+
     function getTodayString() { return new Date().toISOString().split('T')[0]; }
 
     function getUsage() {
@@ -790,6 +800,10 @@
       const mode = document.getElementById('mode-select').value;
       const usage = getUsage();
 
+      if (!currentUser) {
+        badge.classList.remove('pro-active');
+      }
+
       if (isFullVip()) {
         badge.textContent = 'ALL-IN-ONE VIP';
         badge.classList.add('pro-active');
@@ -815,23 +829,156 @@
     }
 
     function refreshPlanButtons() {
+      const priceLabels = {
+        chat: 'Buy ₹49',
+        image: 'Buy ₹79',
+        audio: 'Buy ₹139',
+        video: 'Buy ₹199',
+        all: 'Buy ₹299'
+      };
+
       const map = { chat: 'buy-chat', image: 'buy-image', audio: 'buy-audio', video: 'buy-video' };
       Object.entries(map).forEach(([plan, id]) => {
         const el = document.getElementById(id);
-        if (el && hasPlan(plan)) {
+        if (!el) return;
+        if (currentUser && hasPlan(plan)) {
           el.textContent = 'Unlocked';
           el.classList.add('unlocked');
+        } else {
+          el.textContent = priceLabels[plan];
+          el.classList.remove('unlocked');
         }
       });
+
       const allBtn = document.getElementById('buy-all');
-      if (allBtn && isFullVip()) {
-        allBtn.textContent = 'Unlocked';
-        allBtn.classList.add('unlocked');
+      if (allBtn) {
+        if (currentUser && isFullVip()) {
+          allBtn.textContent = 'Unlocked';
+          allBtn.classList.add('unlocked');
+        } else {
+          allBtn.textContent = priceLabels.all;
+          allBtn.classList.remove('unlocked');
+        }
+      }
+    }
+
+    function applyUnlockedPlans(newPlansList) {
+      if (!currentUser) {
+        userPlans = [];
+        localStorage.removeItem('hookmaster_plans');
+        localStorage.removeItem('hookmaster_pro');
+        updateCreditUI();
+        refreshPlanButtons();
+        return;
+      }
+
+      userPlans = Array.from(new Set(newPlansList || []));
+      localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
+      if (isFullVip()) {
+        localStorage.setItem('hookmaster_pro', 'true');
+      } else {
+        localStorage.removeItem('hookmaster_pro');
+      }
+      currentUser.plans = userPlans;
+      currentUser.isPro = isFullVip();
+      localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+      updateCreditUI();
+      refreshPlanButtons();
+    }
+
+    async function startDirectPayment(planId) {
+      const statusEl = document.getElementById('vip-status');
+
+      if (!currentUser || !currentUser.email) {
+        closeProModal();
+        openAuthModal();
+        const authStatus = document.getElementById('auth-status');
+        authStatus.style.color = '#fbbf24';
+        authStatus.textContent = 'Please login or create an account first so your pass activates on your account.';
+        return;
+      }
+
+      statusEl.style.color = '#9ca3af';
+      statusEl.textContent = 'Opening secure Razorpay checkout...';
+
+      try {
+        const res = await fetch('/api/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planId, email: currentUser.email })
+        });
+        const orderData = await res.json();
+
+        if (!res.ok) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = orderData.error || 'Could not initiate payment.';
+          return;
+        }
+
+        const options = {
+          key: orderData.key_id,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: 'HookMaster AI Studio',
+          description: orderData.planName,
+          order_id: orderData.order_id,
+          prefill: {
+            name: currentUser.name || '',
+            email: currentUser.email || ''
+          },
+          theme: { color: '#ff2e63' },
+          handler: async function (response) {
+            statusEl.style.color = '#fbbf24';
+            statusEl.textContent = 'Verifying payment signature...';
+
+            const verifyRes = await fetch('/api/verify-payment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                planId,
+                email: currentUser.email
+              })
+            });
+            const verifyData = await verifyRes.json();
+
+            if (verifyRes.ok && verifyData.success) {
+              applyUnlockedPlans(verifyData.unlockedPlans);
+              statusEl.style.color = '#34d399';
+              statusEl.textContent = verifyData.message;
+              setTimeout(closeProModal, 1500);
+            } else {
+              statusEl.style.color = '#f87171';
+              statusEl.textContent = verifyData.message || 'Signature verification failed.';
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              statusEl.style.color = '#9ca3af';
+              statusEl.textContent = 'Payment cancelled by user.';
+            }
+          }
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = `Payment failed: ${response.error.description || 'Transaction declined.'}`;
+        });
+        rzp.open();
+      } catch {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Network error opening payment modal.';
       }
     }
 
     async function syncUserStatus() {
-      if (!currentUser || !currentUser.email) return;
+      if (!currentUser || !currentUser.email) {
+        applyUnlockedPlans([]);
+        return;
+      }
       try {
         const res = await fetch('/api/user-status', {
           method: 'POST',
@@ -839,14 +986,10 @@
           body: JSON.stringify({ email: currentUser.email })
         });
         const data = await res.json();
-        if (res.ok && data.user) {
+        if (res.ok && data.user && currentUser) {
           currentUser = data.user;
-          userPlans = Array.from(new Set([...userPlans, ...(currentUser.plans || [])]));
-          localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
+          applyUnlockedPlans(currentUser.plans || []);
           updateAuthUI();
-          updateCreditUI();
-          refreshPlanButtons();
         }
       } catch {}
     }
@@ -912,13 +1055,8 @@
 
         if (res.ok && data.success) {
           currentUser = data.user;
-          userPlans = Array.from(new Set([...userPlans, ...(currentUser.plans || [])]));
-          localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
-
+          applyUnlockedPlans(currentUser.plans || []);
           updateAuthUI();
-          updateCreditUI();
-          refreshPlanButtons();
           statusEl.style.color = '#34d399';
           statusEl.textContent = 'Success! Welcome to HookMaster AI.';
           setTimeout(closeAuthModal, 900);
@@ -940,6 +1078,7 @@
       localStorage.removeItem('hookmaster_pro');
       updateAuthUI();
       updateCreditUI();
+      refreshPlanButtons();
       closeAuthModal();
     }
 
@@ -1043,7 +1182,6 @@
       });
     }
 
-    // Stamp public/logo.png on bottom-right for Free Tier image users
     async function applyBottomRightWatermark(imageDataUrl) {
       try {
         const baseImg = await loadImageElement(imageDataUrl);
@@ -1068,7 +1206,6 @@
       }
     }
 
-    // Render 3 AI keyframes into a smooth playable & downloadable video with bottom-right logo.png
     async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark) {
       const images = await Promise.all(frameUrls.map(loadImageElement));
       let logoImg = null;
@@ -1097,7 +1234,7 @@
       });
 
       recorder.start();
-      const totalDuration = 6000; // 6-second smooth 3-shot cinematic clip
+      const totalDuration = 6000;
       const sceneDuration = totalDuration / images.length;
       const startTime = performance.now();
 
@@ -1113,7 +1250,6 @@
           const sceneProgress = (elapsed % sceneDuration) / sceneDuration;
           const img = images[sceneIdx];
 
-          // Smooth Ken Burns zoom & pan motion
           const scale = 1.0 + sceneProgress * 0.12;
           const drawW = canvas.width * scale;
           const drawH = canvas.height * scale;
@@ -1123,7 +1259,6 @@
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
 
-          // Subtle bottom gradient + cinematic subtitle
           const grad = ctx.createLinearGradient(0, canvas.height * 0.72, 0, canvas.height);
           grad.addColorStop(0, 'rgba(0,0,0,0)');
           grad.addColorStop(1, 'rgba(0,0,0,0.75)');
@@ -1137,7 +1272,6 @@
             ctx.fillText(captionText.slice(0, 75), canvas.width * 0.5, canvas.height * 0.92);
           }
 
-          // Bottom-right Vampire logo.png watermark for Free Tier
           if (addWatermark && logoImg) {
             const lw = Math.round(canvas.width * 0.13);
             const lh = Math.round((logoImg.height / logoImg.width) * lw);
@@ -1215,7 +1349,6 @@
       recognition.start();
     }
 
-    // Play crystal-clear Neural MP3 voice in Talk with AI mode (respecting Male/Female & Language)
     async function speakNeuralAndMaybeContinue(text, continueListening = false) {
       const targetLang = document.getElementById('voice-lang-select').value;
       const gender = document.getElementById('voice-gender-select').value;
@@ -1499,7 +1632,6 @@
       showTypingLoader(mode === 'video' ? 'Rendering 3 cinematic AI scenes & compiling video (takes ~10s)...' : '');
 
       try {
-        // 1. HD Image Generation
         if (mode === 'image') {
           const res = await fetch('/api/generate-image', {
             method: 'POST',
@@ -1532,7 +1664,6 @@
           return;
         }
 
-        // 2. Real Playable & Downloadable AI Video Generation
         if (mode === 'video') {
           const res = await fetch('/api/generate-video', {
             method: 'POST',
@@ -1564,7 +1695,6 @@
           return;
         }
 
-        // 3. Crystal-Clear Neural Audio (.MP3) & Dubbing with Male/Female Voice
         if (mode === 'tts' || mode === 'dubbing') {
           const res = await fetch('/api/generate-audio', {
             method: 'POST',
@@ -1589,7 +1719,6 @@
           return;
         }
 
-        // 4. All Text, Talk with AI, File Analyzer, Career, Code & Creator Modes
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1641,6 +1770,7 @@
 
     function openProModal(customAlert = '') {
       const msgEl = document.getElementById('limit-alert-msg');
+      document.getElementById('vip-status').textContent = '';
       if (customAlert) {
         msgEl.style.color = '#ff758c';
         msgEl.style.fontWeight = '600';
@@ -1662,6 +1792,12 @@
       const key = keyInput.value.trim().toUpperCase();
       if (!key) return;
 
+      if (!currentUser || !currentUser.email) {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Please login first to activate a VIP Key on your account.';
+        return;
+      }
+
       statusEl.style.color = '#9ca3af';
       statusEl.textContent = 'Verifying key...';
 
@@ -1669,21 +1805,12 @@
         const res = await fetch('/api/verify-key', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key, email: currentUser ? currentUser.email : null })
+          body: JSON.stringify({ key, email: currentUser.email })
         });
         const data = await res.json();
 
         if (res.ok && data.valid) {
-          userPlans = Array.from(new Set([...userPlans, ...(data.unlockedPlans || [])]));
-          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
-          if (isFullVip()) localStorage.setItem('hookmaster_pro', 'true');
-          if (currentUser) {
-            currentUser.plans = userPlans;
-            currentUser.isPro = isFullVip();
-            localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          }
-          updateCreditUI();
-          refreshPlanButtons();
+          applyUnlockedPlans(data.unlockedPlans);
           statusEl.style.color = '#34d399';
           statusEl.textContent = data.message;
           setTimeout(closeProModal, 1400);
