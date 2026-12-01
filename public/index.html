@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#ff2e63" />
   <link rel="manifest" href="/manifest.json" />
-  <title>HookMaster AI - All-in-One Creator & AI Studio</title>
+  <title>HookMaster AI - All-in-One Creator, Audio, Image & Video Studio</title>
   <style>
     :root {
       --bg-dark: #0b0f19;
@@ -16,6 +16,7 @@
       --gold: #fbbf24;
       --green: #25d366;
       --blue: #60a5fa;
+      --purple: #a855f7;
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
       --border: #263147;
@@ -37,7 +38,6 @@
       overflow: hidden;
     }
 
-    /* Compact Promo Banner */
     .promo-banner {
       background: linear-gradient(90deg, #ff2e63, #8b5cf6);
       color: #fff;
@@ -69,7 +69,6 @@
       flex-shrink: 0;
     }
 
-    /* Header */
     header {
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border);
@@ -98,9 +97,7 @@
       padding-bottom: 1px;
     }
 
-    .header-actions::-webkit-scrollbar {
-      display: none;
-    }
+    .header-actions::-webkit-scrollbar { display: none; }
 
     .icon-btn {
       background: var(--bg-input);
@@ -115,28 +112,10 @@
       transition: 0.2s;
     }
 
-    .icon-btn:hover {
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .login-header-btn {
-      border-color: var(--blue);
-      color: #93c5fd;
-      font-weight: 600;
-    }
-
-    .share-app-btn {
-      border-color: rgba(37, 211, 102, 0.5);
-      color: var(--green);
-      font-weight: 600;
-    }
-
-    #install-btn {
-      display: none;
-      border-color: var(--gold);
-      color: var(--gold);
-    }
+    .icon-btn:hover { border-color: var(--accent); color: #fff; }
+    .login-header-btn { border-color: var(--blue); color: #93c5fd; font-weight: 600; }
+    .share-app-btn { border-color: rgba(37, 211, 102, 0.5); color: var(--green); font-weight: 600; }
+    #install-btn { display: none; border-color: var(--gold); color: var(--gold); }
 
     .credit-badge {
       background: rgba(255, 46, 99, 0.15);
@@ -157,7 +136,6 @@
       color: var(--gold);
     }
 
-    /* Quick Topic Chips */
     .chips-bar {
       display: flex;
       gap: 6px;
@@ -168,9 +146,7 @@
       flex-shrink: 0;
     }
 
-    .chips-bar::-webkit-scrollbar {
-      display: none;
-    }
+    .chips-bar::-webkit-scrollbar { display: none; }
 
     .chip {
       background: var(--bg-input);
@@ -184,12 +160,8 @@
       transition: 0.2s;
     }
 
-    .chip:hover {
-      border-color: var(--accent);
-      color: var(--text-main);
-    }
+    .chip:hover { border-color: var(--accent); color: var(--text-main); }
 
-    /* Chat Area */
     #chat-box {
       flex: 1;
       overflow-y: auto;
@@ -197,7 +169,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      max-width: 900px;
+      max-width: 920px;
       width: 100%;
       margin: 0 auto;
     }
@@ -226,6 +198,32 @@
       color: var(--text-main);
       border-bottom-left-radius: 4px;
       width: 100%;
+    }
+
+    .generated-img-wrap {
+      margin-top: 8px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #090d16;
+      max-width: 420px;
+    }
+
+    .generated-img-wrap img {
+      width: 100%;
+      display: block;
+    }
+
+    .watermark-tag {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: var(--gold);
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-weight: 600;
     }
 
     .section-block {
@@ -261,14 +259,8 @@
       white-space: nowrap;
     }
 
-    .ai-msg ul {
-      padding-left: 16px;
-      margin: 4px 0;
-    }
-
-    .ai-msg li {
-      margin-bottom: 4px;
-    }
+    .ai-msg ul { padding-left: 16px; margin: 4px 0; }
+    .ai-msg li { margin-bottom: 4px; }
 
     .action-bar {
       display: flex;
@@ -280,7 +272,7 @@
       flex-wrap: wrap;
     }
 
-    .copy-btn, .share-wa-btn, .listen-btn {
+    .copy-btn, .share-wa-btn, .listen-btn, .download-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
@@ -291,41 +283,19 @@
       text-decoration: none;
     }
 
-    .listen-btn {
-      border-color: rgba(96, 165, 250, 0.45);
-      color: #93c5fd;
-    }
+    .listen-btn { border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
+    .share-wa-btn { border-color: rgba(37, 211, 102, 0.4); color: var(--green); }
+    .download-btn { border-color: rgba(251, 191, 36, 0.5); color: var(--gold); font-weight: 600; }
 
-    .share-wa-btn {
-      border-color: rgba(37, 211, 102, 0.4);
-      color: var(--green);
-    }
-
-    /* Animated Typing Loader */
-    .typing-dots {
-      display: inline-flex;
-      gap: 5px;
-      align-items: center;
-      padding: 4px 0;
-    }
-
+    .typing-dots { display: inline-flex; gap: 5px; align-items: center; padding: 4px 0; }
     .typing-dots span {
-      width: 7px;
-      height: 7px;
-      background: var(--accent);
-      border-radius: 50%;
-      animation: bounce 1.4s infinite ease-in-out both;
+      width: 7px; height: 7px; background: var(--accent);
+      border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both;
     }
-
     .typing-dots span:nth-child(1) { animation-delay: -0.32s; }
     .typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
 
-    @keyframes bounce {
-      0%, 80%, 100% { transform: scale(0); }
-      40% { transform: scale(1); }
-    }
-
-    /* Bottom Controls & Responsive Creator Intro */
     .bottom-controls {
       background: var(--bg-card);
       border-top: 1px solid var(--border);
@@ -350,37 +320,12 @@
       flex-shrink: 0;
     }
 
-    .creator-intro-title {
-      font-size: 0.66rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
+    .creator-intro-title { font-size: 0.66rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .creator-intro-name { font-size: 0.88rem; font-weight: 700; color: #fff; margin: 1px 0; }
+    .creator-intro-role { font-size: 0.72rem; color: #ff758c; margin-bottom: 4px; }
+    .creator-intro-link { font-size: 0.74rem; color: var(--gold); text-decoration: none; font-weight: 600; }
 
-    .creator-intro-name {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: #fff;
-      margin: 1px 0;
-    }
-
-    .creator-intro-role {
-      font-size: 0.72rem;
-      color: #ff758c;
-      margin-bottom: 4px;
-    }
-
-    .creator-intro-link {
-      font-size: 0.74rem;
-      color: var(--gold);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .controls-main {
-      flex: 1;
-      min-width: 0;
-    }
+    .controls-main { flex: 1; min-width: 0; }
 
     .filters-row {
       display: flex;
@@ -389,9 +334,7 @@
       overflow-x: auto;
     }
 
-    .filters-row::-webkit-scrollbar {
-      display: none;
-    }
+    .filters-row::-webkit-scrollbar { display: none; }
 
     .filter-select {
       background: var(--bg-input);
@@ -405,16 +348,22 @@
       flex-shrink: 0;
     }
 
-    .mode-select {
-      border-color: rgba(251, 191, 36, 0.5);
-      color: var(--gold);
+    .mode-select { border-color: rgba(251, 191, 36, 0.5); color: var(--gold); font-weight: 600; }
+
+    .file-preview-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(96, 165, 250, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      color: #93c5fd;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 7px;
+      margin-bottom: 6px;
     }
 
-    .input-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
+    .input-row { display: flex; gap: 6px; align-items: center; }
 
     input[type="text"], input[type="email"], input[type="password"] {
       flex: 1;
@@ -429,15 +378,13 @@
       width: 100%;
     }
 
-    input:focus {
-      border-color: var(--accent);
-    }
+    input:focus { border-color: var(--accent); }
 
-    .mic-btn {
+    .mic-btn, .attach-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 9px 11px;
+      padding: 9px 10px;
       border-radius: 9px;
       font-size: 0.8rem;
       font-weight: 600;
@@ -449,7 +396,10 @@
       background: rgba(255, 46, 99, 0.25);
       border-color: var(--accent);
       color: #ff758c;
+      animation: pulse 1s infinite;
     }
+
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 
     .send-btn {
       background: var(--accent);
@@ -463,212 +413,128 @@
       flex-shrink: 0;
     }
 
-    .send-btn:disabled {
-      opacity: 0.6;
-    }
+    .send-btn:disabled { opacity: 0.6; }
 
-    /* Mobile Optimization: Ultra-clean single-line footer credit */
     @media (max-width: 768px) {
-      .bottom-wrapper {
-        flex-direction: column-reverse;
-        align-items: stretch;
-        gap: 6px;
-      }
-
+      .bottom-wrapper { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
       .creator-intro-card {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 4px 10px;
-        border-radius: 7px;
-        background: rgba(27, 36, 56, 0.6);
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 4px 10px; border-radius: 7px; background: rgba(27, 36, 56, 0.6);
       }
-
-      .creator-intro-title, .creator-intro-role {
-        display: none;
-      }
-
-      .creator-intro-name {
-        font-size: 0.74rem;
-        font-weight: 600;
-        color: var(--text-muted);
-      }
-
-      .creator-intro-name::before {
-        content: "By ";
-        font-weight: 400;
-      }
-
-      .creator-intro-link {
-        font-size: 0.74rem;
-      }
+      .creator-intro-title, .creator-intro-role { display: none; }
+      .creator-intro-name { font-size: 0.74rem; font-weight: 600; color: var(--text-muted); }
+      .creator-intro-name::before { content: "By "; font-weight: 400; }
+      .creator-intro-link { font-size: 0.74rem; }
     }
 
     /* Modals */
     .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.75);
-      display: none;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-      padding: 16px;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
+      display: none; justify-content: center; align-items: center;
+      z-index: 1000; padding: 14px;
     }
 
     .modal-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      max-width: 420px;
-      width: 100%;
-      position: relative;
-      max-height: 85vh;
-      overflow-y: auto;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; max-width: 470px;
+      width: 100%; position: relative; max-height: 88vh; overflow-y: auto;
     }
 
     .modal-close {
-      position: absolute;
-      top: 12px;
-      right: 14px;
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 1.3rem;
-      cursor: pointer;
+      position: absolute; top: 12px; right: 14px; background: none;
+      border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer;
     }
 
-    .modal-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: var(--gold);
-    }
+    .modal-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; color: var(--gold); }
+    .modal-desc { color: var(--text-muted); font-size: 0.84rem; margin-bottom: 12px; line-height: 1.45; }
 
-    .modal-desc {
-      color: var(--text-muted);
-      font-size: 0.86rem;
+    /* Pricing Grid */
+    .plan-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       margin-bottom: 14px;
-      line-height: 1.45;
     }
 
-    .whatsapp-btn {
-      display: block;
-      text-align: center;
+    .plan-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .plan-card.bundle {
+      background: linear-gradient(135deg, rgba(255, 46, 99, 0.16), rgba(251, 191, 36, 0.16));
+      border-color: var(--gold);
+    }
+
+    .plan-info h4 { font-size: 0.9rem; color: #fff; margin-bottom: 2px; }
+    .plan-card.bundle .plan-info h4 { color: var(--gold); }
+    .plan-info p { font-size: 0.74rem; color: var(--text-muted); line-height: 1.3; }
+
+    .plan-buy-btn {
       background: var(--green);
       color: #000;
       font-weight: 700;
       text-decoration: none;
-      padding: 11px;
-      border-radius: 10px;
-      margin-bottom: 16px;
-      font-size: 0.9rem;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .vip-box {
-      border-top: 1px solid var(--border);
-      padding-top: 14px;
+    .plan-card.bundle .plan-buy-btn {
+      background: var(--gold);
     }
 
-    .vip-box label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      margin-bottom: 6px;
+    .plan-buy-btn.unlocked {
+      background: #374151;
+      color: #34d399;
+      pointer-events: none;
     }
 
-    .vip-input-group {
-      display: flex;
-      gap: 8px;
-    }
-
-    .vip-input-group input {
-      text-transform: uppercase;
-    }
+    .vip-box { border-top: 1px solid var(--border); padding-top: 12px; }
+    .vip-box label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .vip-input-group { display: flex; gap: 8px; }
+    .vip-input-group input { text-transform: uppercase; }
 
     .unlock-btn {
-      background: var(--gold);
-      color: #000;
-      border: none;
-      padding: 0 14px;
-      border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
+      background: var(--gold); color: #000; border: none;
+      padding: 0 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
     }
 
-    .vip-status {
-      margin-top: 8px;
-      font-size: 0.82rem;
-    }
+    .vip-status { margin-top: 8px; font-size: 0.82rem; }
 
-    .auth-tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
     .auth-tab {
-      flex: 1;
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-input);
-      color: var(--text-muted);
-      font-weight: 600;
-      cursor: pointer;
+      flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-input); color: var(--text-muted); font-weight: 600; cursor: pointer;
     }
-
-    .auth-tab.active {
-      border-color: var(--accent);
-      color: #fff;
-      background: rgba(255, 46, 99, 0.2);
-    }
-
-    .form-group {
-      margin-bottom: 10px;
-    }
-
+    .auth-tab.active { border-color: var(--accent); color: #fff; background: rgba(255, 46, 99, 0.2); }
+    .form-group { margin-bottom: 10px; }
     .primary-auth-btn {
-      width: 100%;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      padding: 10px;
-      border-radius: 9px;
-      font-weight: 700;
-      font-size: 0.9rem;
-      cursor: pointer;
+      width: 100%; background: var(--accent); color: #fff; border: none;
+      padding: 10px; border-radius: 9px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
     }
 
     .history-item {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px;
-      margin-bottom: 8px;
-      cursor: pointer;
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px; margin-bottom: 8px; cursor: pointer;
     }
-
-    .history-topic {
-      font-weight: 600;
-      font-size: 0.86rem;
-      color: #ff758c;
-      margin-bottom: 3px;
-    }
-
-    .history-meta {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-    }
+    .history-topic { font-weight: 600; font-size: 0.86rem; color: #ff758c; margin-bottom: 3px; }
+    .history-meta { font-size: 0.72rem; color: var(--text-muted); }
   </style>
 </head>
 <body>
 
-  <!-- Compact Promo Banner -->
   <div class="promo-banner">
-    <span>Share on WhatsApp & claim FREE VIP Pro Key!</span>
-    <button onclick="shareApp()">Claim Free</button>
+    <span>Unlock All-in-One VIP Studio (Chat, Image, Audio & Video) — Plans start at ₹49/yr!</span>
+    <button onclick="openProModal()">View Plans</button>
   </div>
 
   <header>
@@ -679,29 +545,31 @@
       <button class="icon-btn share-app-btn" onclick="shareApp()">Share</button>
       <button class="icon-btn" onclick="openHistory()">History</button>
       <button class="icon-btn" onclick="clearChat()">Clear</button>
-      <div id="credit-badge" class="credit-badge" onclick="openProModal()">Free: 5/5</div>
+      <div id="credit-badge" class="credit-badge" onclick="openProModal()">Free: 20/20</div>
     </div>
   </header>
 
   <div class="chips-bar">
-    <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Gaming Montage</div>
-    <div class="chip" onclick="useChip('Free Fire 1v4 Clutch Thumbnail', 'thumbnail')">Thumbnail Prompt</div>
-    <div class="chip" onclick="useChip('Gaming & Editing Instagram Page', 'bio')">Bio & Username</div>
-    <div class="chip" onclick="useChip('Gaming & Tech Reels India', 'timing')">Best Posting Time</div>
-    <div class="chip" onclick="useChip('How can I grow up my online business?', 'chat')">Grow Business</div>
-    <div class="chip" onclick="useChip('Late Night Rainy Sad Status', 'generate')">Sad Status</div>
+    <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image</div>
+    <div class="chip" onclick="useChip('Hello! Let us talk about growing my YouTube channel.', 'talk')">Talk with AI</div>
+    <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3</div>
+    <div class="chip" onclick="useChip('Welcome to our official creator studio, subscribe now!', 'dubbing')">AI Dubbing</div>
+    <div class="chip" onclick="useChip('Cinematic drone shot flying through futuristic Kolkata at night', 'video')">Video Director</div>
+    <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Viral Hooks</div>
+    <div class="chip" onclick="useChip('Write a professional resume for a fresher software developer', 'career')">Resume / CV</div>
   </div>
 
   <div id="chat-box">
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
-      <p style="margin-top:5px; color: var(--text-muted);">Choose any tool below: <strong>Generate Hooks</strong>, <strong>Analyze Score</strong>, <strong>Thumbnail Prompts</strong>, <strong>Bio Maker</strong>, <strong>Best Time</strong>, or <strong>AI Chat</strong>—and tap <strong>Listen Voice</strong> to hear any script out loud!</p>
+      <p style="margin-top:5px; color: var(--text-muted);">
+        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>.MP3 Audio & Dubbing</strong> (1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>Flow/Kling/Seedance/Sora Video Director</strong> (1/day free).
+      </p>
     </div>
   </div>
 
   <div class="bottom-controls">
     <div class="bottom-wrapper">
-      <!-- Creator Intro Card (Desktop Left / Mobile Slim Bottom Bar) -->
       <div class="creator-intro-card">
         <div>
           <div class="creator-intro-title">Built & Managed By</div>
@@ -711,14 +579,21 @@
         <a class="creator-intro-link" href="https://instagram.com/_prime_vampire_" target="_blank">@_prime_vampire_</a>
       </div>
 
-      <!-- Right Controls & Single Input Bar -->
       <div class="controls-main">
         <div class="filters-row">
           <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
             <option value="chat" selected>Mode: AI Chat</option>
-            <option value="generate">Mode: Hooks</option>
+            <option value="image">Mode: AI Image (HD)</option>
+            <option value="talk">Mode: Talk with AI</option>
+            <option value="tts">Mode: Audio (.MP3)</option>
+            <option value="dubbing">Mode: AI Dubbing (.MP3)</option>
+            <option value="video">Mode: Video Director</option>
+            <option value="file">Mode: PDF / Img Analyzer</option>
+            <option value="generate">Mode: Viral Hooks</option>
+            <option value="career">Mode: Resume & Email</option>
+            <option value="code">Mode: Code Builder</option>
             <option value="analyze">Mode: Score /10</option>
-            <option value="thumbnail">Mode: Thumbnail</option>
+            <option value="thumbnail">Mode: Thumbnail Prompt</option>
             <option value="bio">Mode: Bio & Name</option>
             <option value="timing">Mode: Post Time</option>
           </select>
@@ -730,17 +605,36 @@
             <option value="Hindi & Hinglish">Hindi</option>
           </select>
 
-          <select id="platform-select" class="filter-select">
+          <select id="aspect-select" class="filter-select" style="display:none;">
+            <option value="1:1">1:1 Square</option>
+            <option value="16:9">16:9 YouTube</option>
+            <option value="9:16">9:16 Reels</option>
+          </select>
+
+          <select id="voice-lang-select" class="filter-select" style="display:none;">
+            <option value="bn">Voice: Bengali (.mp3)</option>
+            <option value="hi">Voice: Hindi (.mp3)</option>
+            <option value="en">Voice: English (.mp3)</option>
+          </select>
+
+          <select id="platform-select" class="filter-select" style="display:none;">
             <option value="Instagram Reels">Reels</option>
             <option value="YouTube Shorts">Shorts</option>
             <option value="Facebook Video">Facebook</option>
           </select>
         </div>
 
+        <div id="file-preview-bar" class="file-preview-bar">
+          <span id="file-name-label">Attached: document.pdf</span>
+          <button style="background:none;border:none;color:#f87171;cursor:pointer;font-weight:700;" onclick="clearAttachedFile()">Remove</button>
+        </div>
+
         <div class="input-row">
-          <input type="text" id="topic-input" placeholder="Enter your video topic or mood..." onkeypress="handleKeyPress(event)" />
+          <input type="file" id="file-input" accept=".pdf,image/*,.txt,.csv" style="display:none;" onchange="handleFileSelect(event)" />
+          <button class="attach-btn" title="Attach PDF or Image" onclick="document.getElementById('file-input').click()">+ File</button>
+          <input type="text" id="topic-input" placeholder="Ask anything or upload a PDF/image..." onkeypress="handleKeyPress(event)" />
           <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()">Mic</button>
-          <button id="send-btn" class="send-btn" onclick="generateContent()">Generate</button>
+          <button id="send-btn" class="send-btn" onclick="generateContent()">Ask AI</button>
         </div>
       </div>
     </div>
@@ -752,23 +646,16 @@
       <button class="modal-close" onclick="closeAuthModal()">&times;</button>
       <div id="auth-logged-out-view">
         <div class="modal-title" style="color: #93c5fd;">Creator Account</div>
-        <p class="modal-desc">Login or create an account to save your VIP Pro Pass permanently across devices.</p>
-
+        <p class="modal-desc">Login or create an account to save your VIP Pass permanently across devices.</p>
         <div class="auth-tabs">
           <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
           <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
         </div>
-
         <div id="register-name-group" class="form-group" style="display: none;">
           <input type="text" id="auth-name" placeholder="Your Full Name" />
         </div>
-        <div class="form-group">
-          <input type="email" id="auth-email" placeholder="Email Address" />
-        </div>
-        <div class="form-group">
-          <input type="password" id="auth-password" placeholder="Password" />
-        </div>
-
+        <div class="form-group"><input type="email" id="auth-email" placeholder="Email Address" /></div>
+        <div class="form-group"><input type="password" id="auth-password" placeholder="Password" /></div>
         <button id="auth-submit-btn" class="primary-auth-btn" onclick="submitAuth()">Login</button>
         <div id="auth-status" class="vip-status"></div>
       </div>
@@ -781,20 +668,59 @@
     </div>
   </div>
 
-  <!-- Pro Pass Modal -->
+  <!-- 5-Tier Pro Pass Modal -->
   <div id="pro-modal" class="modal-overlay">
     <div class="modal-card">
       <button class="modal-close" onclick="closeProModal()">&times;</button>
-      <div class="modal-title">Upgrade to Pro Pass</div>
-      <p class="modal-desc">Unlock unlimited viral hooks, thumbnail prompts, bio maker, and AI chat answers without daily limits. Login first so your VIP Key stays saved to your account!</p>
-      <a class="whatsapp-btn" href="https://wa.me/919330785861?text=Hi!%20I%20shared%20HookMaster%20AI%20/%20want%20to%20get%20the%20VIP%20Pro%20Pass%20Key!" target="_blank">
-        Claim / Buy VIP Key on WhatsApp
-      </a>
+      <div class="modal-title">Upgrade Your Plan (1 Year Validity)</div>
+      <p id="limit-alert-msg" class="modal-desc">Choose any individual pass or unlock the full studio with the All-in-One VIP Bundle!</p>
+
+      <div class="plan-grid">
+        <div class="plan-card">
+          <div class="plan-info">
+            <h4>1. Chat Pro Pass — ₹49 / Year</h4>
+            <p>Unlimited AI Chat, Hooks, Scripts, File Analyzer, Resume & Code (Free: 20/day)</p>
+          </div>
+          <a id="buy-chat" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Chat%20Pro%20Pass%20(%E2%82%B949%20/%201%20Year)." target="_blank">Buy ₹49</a>
+        </div>
+
+        <div class="plan-card">
+          <div class="plan-info">
+            <h4>2. Image Pro Pass — ₹79 / Year</h4>
+            <p>Unlimited HD AI Images + 100% Watermark-Free (Free: 3/day with bottom-right logo)</p>
+          </div>
+          <a id="buy-image" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Image%20Pro%20Pass%20(%E2%82%B979%20/%201%20Year)." target="_blank">Buy ₹79</a>
+        </div>
+
+        <div class="plan-card">
+          <div class="plan-info">
+            <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
+            <p>Unlimited .MP3 TTS, Multi-Language Dubbing & Continuous Talk with AI (Free: 1 .mp3 + 10 voice msgs/day)</p>
+          </div>
+          <a id="buy-audio" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Audio%20%26%20Dubbing%20Pass%20(%E2%82%B9139%20/%201%20Year)." target="_blank">Buy ₹139</a>
+        </div>
+
+        <div class="plan-card">
+          <div class="plan-info">
+            <h4>4. Video Generation — ₹199 / Year</h4>
+            <p>Unlimited Flow AI, Kling, Seedance & Sora Director Studio + No Watermark (Free: 1/day + Watermark)</p>
+          </div>
+          <a id="buy-video" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20Video%20Generation%20Pass%20(%E2%82%B9199%20/%201%20Year)." target="_blank">Buy ₹199</a>
+        </div>
+
+        <div class="plan-card bundle">
+          <div class="plan-info">
+            <h4>5. All-in-One VIP Bundle — ₹299 / Year</h4>
+            <p>Full Unlimited Access (Chat + Image + Audio/Dubbing + Video + 100% Watermark-Free)</p>
+          </div>
+          <a id="buy-all" class="plan-buy-btn" href="https://wa.me/919330785861?text=Hi%20Priyam!%20I%20want%20to%20buy%20HookMaster%20All-in-One%20VIP%20Bundle%20(%E2%82%B9299%20/%201%20Year)." target="_blank">Buy ₹299</a>
+        </div>
+      </div>
 
       <div class="vip-box">
-        <label for="vip-key-input">Already have a VIP Key? Enter below:</label>
+        <label for="vip-key-input">Already have a VIP Key? Enter below to activate:</label>
         <div class="vip-input-group">
-          <input type="text" id="vip-key-input" placeholder="e.g. HOOKPRO2026" />
+          <input type="text" id="vip-key-input" placeholder="e.g. HOOKVIP299" />
           <button class="unlock-btn" onclick="verifyVipKey()">Unlock</button>
         </div>
         <div id="vip-status" class="vip-status"></div>
@@ -813,11 +739,18 @@
   </div>
 
   <script>
-    const MAX_FREE_CREDITS = 5;
+    const LIMITS = { chat: 20, image: 3, audio: 1, talk: 10, video: 1 };
+
     let currentUser = JSON.parse(localStorage.getItem('hookmaster_user') || 'null');
-    let isPro = (currentUser && currentUser.isPro) || localStorage.getItem('hookmaster_pro') === 'true';
+    let userPlans = JSON.parse(localStorage.getItem('hookmaster_plans') || '[]');
+    if (localStorage.getItem('hookmaster_pro') === 'true' && userPlans.length < 4) {
+      userPlans = ['chat', 'image', 'audio', 'video'];
+    }
+
     let authMode = 'login';
     let deferredPrompt = null;
+    let attachedFile = null;
+    let talkSessionActive = false;
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -837,6 +770,91 @@
       document.getElementById('install-btn').style.display = 'none';
     }
 
+    function hasPlan(planName) {
+      return userPlans.includes(planName);
+    }
+
+    function isFullVip() {
+      return ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p));
+    }
+
+    function getTodayString() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function getUsage() {
+      const today = getTodayString();
+      const savedDate = localStorage.getItem('hookmaster_usage_date');
+      if (savedDate !== today) {
+        const fresh = { chat: 0, image: 0, audio: 0, talk: 0, video: 0 };
+        localStorage.setItem('hookmaster_usage_date', today);
+        localStorage.setItem('hookmaster_usage', JSON.stringify(fresh));
+        return fresh;
+      }
+      return JSON.parse(localStorage.getItem('hookmaster_usage') || '{"chat":0,"image":0,"audio":0,"talk":0,"video":0}');
+    }
+
+    function incrementUsage(bucket) {
+      const usage = getUsage();
+      usage[bucket] = (usage[bucket] || 0) + 1;
+      localStorage.setItem('hookmaster_usage', JSON.stringify(usage));
+      updateCreditUI();
+    }
+
+    function canUseBucket(bucket) {
+      if (bucket === 'talk') {
+        if (hasPlan('audio')) return true;
+        return (getUsage().talk || 0) < LIMITS.talk;
+      }
+      if (hasPlan(bucket)) return true;
+      return (getUsage()[bucket] || 0) < LIMITS[bucket];
+    }
+
+    function updateCreditUI() {
+      const badge = document.getElementById('credit-badge');
+      const mode = document.getElementById('mode-select').value;
+      const usage = getUsage();
+
+      if (isFullVip()) {
+        badge.textContent = 'ALL-IN-ONE VIP';
+        badge.classList.add('pro-active');
+        return;
+      }
+
+      if (mode === 'image') {
+        badge.textContent = hasPlan('image') ? 'IMAGE PRO' : `Img: ${Math.max(0, LIMITS.image - usage.image)}/${LIMITS.image}`;
+        badge.classList.toggle('pro-active', hasPlan('image'));
+      } else if (mode === 'tts' || mode === 'dubbing') {
+        badge.textContent = hasPlan('audio') ? 'AUDIO PRO' : `MP3: ${Math.max(0, LIMITS.audio - usage.audio)}/${LIMITS.audio}`;
+        badge.classList.toggle('pro-active', hasPlan('audio'));
+      } else if (mode === 'talk') {
+        badge.textContent = hasPlan('audio') ? 'TALK PRO' : `Talk: ${Math.max(0, LIMITS.talk - usage.talk)}/${LIMITS.talk}`;
+        badge.classList.toggle('pro-active', hasPlan('audio'));
+      } else if (mode === 'video') {
+        badge.textContent = hasPlan('video') ? 'VIDEO PRO' : `Vid: ${Math.max(0, LIMITS.video - usage.video)}/${LIMITS.video}`;
+        badge.classList.toggle('pro-active', hasPlan('video'));
+      } else {
+        badge.textContent = hasPlan('chat') ? 'CHAT PRO' : `Chat: ${Math.max(0, LIMITS.chat - usage.chat)}/${LIMITS.chat}`;
+        badge.classList.toggle('pro-active', hasPlan('chat'));
+      }
+    }
+
+    function refreshPlanButtons() {
+      const map = { chat: 'buy-chat', image: 'buy-image', audio: 'buy-audio', video: 'buy-video' };
+      Object.entries(map).forEach(([plan, id]) => {
+        const el = document.getElementById(id);
+        if (el && hasPlan(plan)) {
+          el.textContent = 'Unlocked';
+          el.classList.add('unlocked');
+        }
+      });
+      const allBtn = document.getElementById('buy-all');
+      if (allBtn && isFullVip()) {
+        allBtn.textContent = 'Unlocked';
+        allBtn.classList.add('unlocked');
+      }
+    }
+
     async function syncUserStatus() {
       if (!currentUser || !currentUser.email) return;
       try {
@@ -848,13 +866,12 @@
         const data = await res.json();
         if (res.ok && data.user) {
           currentUser = data.user;
+          userPlans = Array.from(new Set([...userPlans, ...(currentUser.plans || [])]));
           localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          if (currentUser.isPro) {
-            isPro = true;
-            localStorage.setItem('hookmaster_pro', 'true');
-          }
+          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
           updateAuthUI();
           updateCreditUI();
+          refreshPlanButtons();
         }
       } catch {}
     }
@@ -862,8 +879,7 @@
     function updateAuthUI() {
       const authBtn = document.getElementById('auth-btn');
       if (currentUser) {
-        const firstName = currentUser.name.split(' ')[0];
-        authBtn.textContent = `Hi, ${firstName}`;
+        authBtn.textContent = `Hi, ${currentUser.name.split(' ')[0]}`;
       } else {
         authBtn.textContent = 'Login';
       }
@@ -872,46 +888,31 @@
     function openAuthModal() {
       const loggedOutView = document.getElementById('auth-logged-out-view');
       const loggedInView = document.getElementById('auth-logged-in-view');
-      const statusEl = document.getElementById('auth-status');
-      statusEl.textContent = '';
+      document.getElementById('auth-status').textContent = '';
 
       if (currentUser) {
         loggedOutView.style.display = 'none';
         loggedInView.style.display = 'block';
+        const activeList = userPlans.length ? userPlans.map(p => p.toUpperCase()).join(', ') : 'Free Tier';
         document.getElementById('logged-in-details').innerHTML = `
           Logged in as <strong>${currentUser.name}</strong> (${currentUser.email})<br><br>
-          Plan Status: <strong style="color: ${isPro ? '#fbbf24' : '#ff758c'};">${isPro ? 'VIP PRO UNLIMITED' : 'Free Plan (5/day)'}</strong>
+          Active Passes: <strong style="color: #fbbf24;">${isFullVip() ? 'ALL-IN-ONE VIP BUNDLE' : activeList}</strong>
         `;
       } else {
         loggedOutView.style.display = 'block';
         loggedInView.style.display = 'none';
       }
-
       document.getElementById('auth-modal').style.display = 'flex';
     }
 
-    function closeAuthModal() {
-      document.getElementById('auth-modal').style.display = 'none';
-    }
+    function closeAuthModal() { document.getElementById('auth-modal').style.display = 'none'; }
 
     function switchAuthTab(mode) {
       authMode = mode;
-      const tabLogin = document.getElementById('tab-login');
-      const tabRegister = document.getElementById('tab-register');
-      const nameGroup = document.getElementById('register-name-group');
-      const submitBtn = document.getElementById('auth-submit-btn');
-
-      if (mode === 'register') {
-        tabRegister.classList.add('active');
-        tabLogin.classList.remove('active');
-        nameGroup.style.display = 'block';
-        submitBtn.textContent = 'Create Account';
-      } else {
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        nameGroup.style.display = 'none';
-        submitBtn.textContent = 'Login';
-      }
+      document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+      document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+      document.getElementById('register-name-group').style.display = mode === 'register' ? 'block' : 'none';
+      document.getElementById('auth-submit-btn').textContent = mode === 'register' ? 'Create Account' : 'Login';
     }
 
     async function submitAuth() {
@@ -940,30 +941,16 @@
 
         if (res.ok && data.success) {
           currentUser = data.user;
+          userPlans = Array.from(new Set([...userPlans, ...(currentUser.plans || [])]));
           localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          isPro = currentUser.isPro || localStorage.getItem('hookmaster_pro') === 'true';
-
-          const savedKey = localStorage.getItem('hookmaster_saved_key');
-          if (savedKey && !currentUser.isPro) {
-            await fetch('/api/verify-key', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ key: savedKey, email: currentUser.email })
-            });
-            currentUser.isPro = true;
-            localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
-          }
-
-          if (currentUser.isPro) {
-            isPro = true;
-            localStorage.setItem('hookmaster_pro', 'true');
-          }
+          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
 
           updateAuthUI();
           updateCreditUI();
+          refreshPlanButtons();
           statusEl.style.color = '#34d399';
           statusEl.textContent = 'Success! Welcome to HookMaster AI.';
-          setTimeout(closeAuthModal, 1000);
+          setTimeout(closeAuthModal, 900);
         } else {
           statusEl.style.color = '#f87171';
           statusEl.textContent = data.error || 'Authentication failed.';
@@ -976,23 +963,19 @@
 
     function logoutUser() {
       currentUser = null;
-      isPro = false;
+      userPlans = [];
       localStorage.removeItem('hookmaster_user');
+      localStorage.removeItem('hookmaster_plans');
       localStorage.removeItem('hookmaster_pro');
-      localStorage.removeItem('hookmaster_saved_key');
       updateAuthUI();
       updateCreditUI();
       closeAuthModal();
     }
 
     function shareApp() {
-      const shareText = "Check out HookMaster AI! Generate viral Reels & Shorts hooks, AI thumbnail prompts, bios, best posting times, or ask any business question for free: https://hookmaster-ai.onrender.com";
+      const shareText = "Check out HookMaster AI Studio! AI Chat, HD Image Generator, .MP3 Audio & Dubbing, Talk with AI & Video Director: " + window.location.origin;
       if (navigator.share) {
-        navigator.share({
-          title: 'HookMaster AI',
-          text: shareText,
-          url: 'https://hookmaster-ai.onrender.com'
-        }).catch(() => {});
+        navigator.share({ title: 'HookMaster AI', text: shareText, url: window.location.origin }).catch(() => {});
       } else {
         window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
       }
@@ -1003,61 +986,113 @@
       const input = document.getElementById('topic-input');
       const sendBtn = document.getElementById('send-btn');
       const platformSelect = document.getElementById('platform-select');
+      const aspectSelect = document.getElementById('aspect-select');
+      const voiceLangSelect = document.getElementById('voice-lang-select');
 
-      if (mode === 'analyze') {
-        input.placeholder = 'Paste your draft hook or caption...';
+      platformSelect.style.display = 'none';
+      aspectSelect.style.display = 'none';
+      voiceLangSelect.style.display = 'none';
+
+      if (mode === 'image') {
+        input.placeholder = 'Describe the HD image you want to generate...';
+        sendBtn.textContent = 'Create Img';
+        aspectSelect.style.display = 'inline-block';
+      } else if (mode === 'tts') {
+        input.placeholder = 'Paste text/script to convert into .MP3 audio...';
+        sendBtn.textContent = 'Make .MP3';
+        voiceLangSelect.style.display = 'inline-block';
+      } else if (mode === 'dubbing') {
+        input.placeholder = 'Enter text/dialogue to dub into selected language (.MP3)...';
+        sendBtn.textContent = 'Dub .MP3';
+        voiceLangSelect.style.display = 'inline-block';
+      } else if (mode === 'talk') {
+        input.placeholder = 'Tap Mic to talk continuously with AI or type here...';
+        sendBtn.textContent = 'Speak';
+      } else if (mode === 'video') {
+        input.placeholder = 'Describe video scene for Flow AI, Kling, Seedance & Sora...';
+        sendBtn.textContent = 'Direct';
+      } else if (mode === 'file') {
+        input.placeholder = 'Attach PDF/Image (+ File) & ask your question...';
         sendBtn.textContent = 'Analyze';
-        platformSelect.style.display = 'inline-block';
-      } else if (mode === 'thumbnail') {
-        input.placeholder = 'Video topic for AI Thumbnail Prompts...';
-        sendBtn.textContent = 'Prompts';
-        platformSelect.style.display = 'none';
-      } else if (mode === 'bio') {
-        input.placeholder = 'Page niche (e.g. Gaming, Clothing)...';
-        sendBtn.textContent = 'Create';
-        platformSelect.style.display = 'none';
-      } else if (mode === 'timing') {
-        input.placeholder = 'Content niche for Best Post Time...';
-        sendBtn.textContent = 'Check';
-        platformSelect.style.display = 'inline-block';
-      } else if (mode === 'chat') {
-        input.placeholder = 'Ask anything (e.g. Grow business)...';
-        sendBtn.textContent = 'Ask AI';
-        platformSelect.style.display = 'none';
-      } else {
+      } else if (mode === 'career') {
+        input.placeholder = 'Enter role/skills for Resume, Cover Letter or Email...';
+        sendBtn.textContent = 'Write';
+      } else if (mode === 'code') {
+        input.placeholder = 'Describe website or code you want to build...';
+        sendBtn.textContent = 'Code';
+      } else if (mode === 'generate') {
         input.placeholder = 'Enter your video topic or mood...';
         sendBtn.textContent = 'Generate';
         platformSelect.style.display = 'inline-block';
-      }
-    }
-
-    function getTodayString() {
-      return new Date().toISOString().split('T')[0];
-    }
-
-    function getCredits() {
-      if (isPro) return 999;
-      const savedDate = localStorage.getItem('hookmaster_date');
-      const today = getTodayString();
-      if (savedDate !== today) {
-        localStorage.setItem('hookmaster_date', today);
-        localStorage.setItem('hookmaster_credits', MAX_FREE_CREDITS);
-        return MAX_FREE_CREDITS;
-      }
-      const credits = parseInt(localStorage.getItem('hookmaster_credits'), 10);
-      return isNaN(credits) ? MAX_FREE_CREDITS : credits;
-    }
-
-    function updateCreditUI() {
-      const badge = document.getElementById('credit-badge');
-      if (isPro) {
-        badge.textContent = 'PRO UNLIMITED';
-        badge.classList.add('pro-active');
       } else {
-        const left = getCredits();
-        badge.textContent = `Free: ${left}/${MAX_FREE_CREDITS}`;
-        badge.classList.remove('pro-active');
+        input.placeholder = 'Ask anything (Chat, Business, Study, Tech)...';
+        sendBtn.textContent = 'Ask AI';
       }
+
+      updateCreditUI();
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = reader.result.split(',')[1];
+        attachedFile = {
+          name: file.name,
+          mime: file.type || 'application/pdf',
+          data: base64
+        };
+        document.getElementById('file-name-label').textContent = `Attached: ${file.name}`;
+        document.getElementById('file-preview-bar').style.display = 'flex';
+        if (document.getElementById('mode-select').value === 'chat') {
+          document.getElementById('mode-select').value = 'file';
+          updatePlaceholder();
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearAttachedFile() {
+      attachedFile = null;
+      document.getElementById('file-input').value = '';
+      document.getElementById('file-preview-bar').style.display = 'none';
+    }
+
+    // Stamp public/logo.png on bottom-right for Free Tier image users
+    function applyBottomRightWatermark(imageDataUrl) {
+      return new Promise((resolve) => {
+        const baseImg = new Image();
+        baseImg.crossOrigin = 'anonymous';
+        baseImg.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = baseImg.width;
+          canvas.height = baseImg.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(baseImg, 0, 0);
+
+          const logoImg = new Image();
+          logoImg.crossOrigin = 'anonymous';
+          logoImg.onload = () => {
+            const logoWidth = Math.round(canvas.width * 0.14);
+            const logoHeight = Math.round((logoImg.height / logoImg.width) * logoWidth);
+            const padding = Math.round(canvas.width * 0.025);
+            const x = canvas.width - logoWidth - padding;
+            const y = canvas.height - logoHeight - padding;
+
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.drawImage(logoImg, x, y, logoWidth, logoHeight);
+            ctx.restore();
+
+            resolve(canvas.toDataURL('image/png'));
+          };
+          logoImg.onerror = () => resolve(imageDataUrl);
+          logoImg.src = '/logo.png';
+        };
+        baseImg.onerror = () => resolve(imageDataUrl);
+        baseImg.src = imageDataUrl;
+      });
     }
 
     function useChip(topic, mode = 'generate') {
@@ -1071,10 +1106,17 @@
       if (e.key === 'Enter') generateContent();
     }
 
-    function startVoiceInput() {
+    function startVoiceInput(autoContinue = false) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
-        alert('Voice input is not supported in this browser. Please use Chrome.');
+        alert('Voice input is not supported in this browser. Please use Google Chrome.');
+        return;
+      }
+
+      const mode = document.getElementById('mode-select').value;
+      if (mode === 'talk' && !canUseBucket('talk')) {
+        talkSessionActive = false;
+        openProModal('Daily free limit of 10 continuous voice messages reached! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited Talk with AI.');
         return;
       }
 
@@ -1084,19 +1126,25 @@
       recognition.lang = 'en-IN';
       recognition.interimResults = false;
 
+      if (mode === 'talk') talkSessionActive = true;
+
       recognition.onstart = () => {
         micBtn.classList.add('recording');
-        micBtn.textContent = 'Stop';
+        micBtn.textContent = 'Listening...';
       };
 
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         input.value = transcript;
+        if (mode === 'talk' || autoContinue) {
+          generateContent(true);
+        }
       };
 
       recognition.onerror = () => {
         micBtn.classList.remove('recording');
         micBtn.textContent = 'Mic';
+        talkSessionActive = false;
       };
 
       recognition.onend = () => {
@@ -1107,30 +1155,30 @@
       recognition.start();
     }
 
-    function toggleSpeakText(text, btn) {
-      if (!('speechSynthesis' in window)) {
-        alert('Text-to-speech is not supported in this browser.');
-        return;
-      }
+    function speakAndMaybeContinue(text, continueListening = false) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
+      utterance.lang = 'en-IN';
+      utterance.rate = 1.02;
+      utterance.onend = () => {
+        if (continueListening && talkSessionActive && canUseBucket('talk')) {
+          setTimeout(() => startVoiceInput(true), 450);
+        }
+      };
+      window.speechSynthesis.speak(utterance);
+    }
 
+    function toggleSpeakText(text, btn) {
+      if (!('speechSynthesis' in window)) return;
       if (window.speechSynthesis.speaking) {
         window.speechSynthesis.cancel();
         btn.textContent = 'Listen Voice';
         return;
       }
-
-      const cleanText = text.replace(/[#*`]/g, '');
-      const utterance = new SpeechSynthesisUtterance(cleanText);
+      const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
       utterance.lang = 'en-IN';
-      utterance.rate = 1.0;
-
-      utterance.onend = () => {
-        btn.textContent = 'Listen Voice';
-      };
-      utterance.onerror = () => {
-        btn.textContent = 'Listen Voice';
-      };
-
+      utterance.onend = () => { btn.textContent = 'Listen Voice'; };
       btn.textContent = 'Stop Voice';
       window.speechSynthesis.speak(utterance);
     }
@@ -1150,7 +1198,6 @@
 
     function renderStructuredReply(container, rawText) {
       const sections = rawText.split(/^### /gm).filter(s => s.trim() !== '');
-
       if (sections.length > 1) {
         sections.forEach((sec) => {
           const lines = sec.split('\n');
@@ -1192,7 +1239,7 @@
       }
     }
 
-    function appendMessage(text, isUser, rawTextForActions = '') {
+    function appendMessage(text, isUser, rawTextForActions = '', extraMedia = null) {
       const chatBox = document.getElementById('chat-box');
       const msgDiv = document.createElement('div');
       msgDiv.className = `message ${isUser ? 'user-msg' : 'ai-msg'}`;
@@ -1200,7 +1247,52 @@
       if (isUser) {
         msgDiv.textContent = text;
       } else {
-        renderStructuredReply(msgDiv, text);
+        if (extraMedia && extraMedia.watermarkBadge) {
+          const badge = document.createElement('div');
+          badge.className = 'watermark-tag';
+          badge.textContent = extraMedia.watermarkBadge;
+          msgDiv.appendChild(badge);
+        }
+
+        if (text) renderStructuredReply(msgDiv, text);
+
+        if (extraMedia && extraMedia.imageUrl) {
+          const wrap = document.createElement('div');
+          wrap.className = 'generated-img-wrap';
+          const img = document.createElement('img');
+          img.src = extraMedia.imageUrl;
+          wrap.appendChild(img);
+          msgDiv.appendChild(wrap);
+
+          const actionBar = document.createElement('div');
+          actionBar.className = 'action-bar';
+          const dlBtn = document.createElement('a');
+          dlBtn.className = 'download-btn';
+          dlBtn.href = extraMedia.imageUrl;
+          dlBtn.download = `HookMaster_${Date.now()}.png`;
+          dlBtn.textContent = extraMedia.isWatermarked ? 'Download Image (Watermarked)' : 'Download Clean HD Image';
+          actionBar.appendChild(dlBtn);
+          msgDiv.appendChild(actionBar);
+        }
+
+        if (extraMedia && extraMedia.audioUrl) {
+          const audioEl = document.createElement('audio');
+          audioEl.controls = true;
+          audioEl.style.width = '100%';
+          audioEl.style.marginTop = '8px';
+          audioEl.src = extraMedia.audioUrl;
+          msgDiv.appendChild(audioEl);
+
+          const actionBar = document.createElement('div');
+          actionBar.className = 'action-bar';
+          const dlMp3 = document.createElement('a');
+          dlMp3.className = 'download-btn';
+          dlMp3.href = extraMedia.audioUrl;
+          dlMp3.download = `HookMaster_Audio_${Date.now()}.mp3`;
+          dlMp3.textContent = 'Download .MP3 File';
+          actionBar.appendChild(dlMp3);
+          msgDiv.appendChild(actionBar);
+        }
 
         if (rawTextForActions) {
           const actionBar = document.createElement('div');
@@ -1256,69 +1348,148 @@
     function saveToHistory(topic, language, platform, mode, reply) {
       const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
       history.unshift({
-        topic,
-        language,
-        platform,
-        mode,
-        reply,
+        topic, language, platform, mode, reply,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       });
       if (history.length > 20) history.pop();
       localStorage.setItem('hookmaster_history', JSON.stringify(history));
     }
 
-    async function generateContent() {
+    async function generateContent(fromContinuousTalk = false) {
       const input = document.getElementById('topic-input');
       const sendBtn = document.getElementById('send-btn');
       const language = document.getElementById('language-select').value;
       const platform = document.getElementById('platform-select').value;
       const mode = document.getElementById('mode-select').value;
+      const aspectRatio = document.getElementById('aspect-select').value;
+      const targetLang = document.getElementById('voice-lang-select').value;
       const prompt = input.value.trim();
 
-      if (!prompt) return;
+      if (!prompt && !attachedFile) return;
 
-      if (!isPro && getCredits() <= 0) {
-        openProModal();
+      // Determine quota bucket
+      let bucket = 'chat';
+      if (mode === 'image') bucket = 'image';
+      else if (mode === 'tts' || mode === 'dubbing') bucket = 'audio';
+      else if (mode === 'talk') bucket = 'talk';
+      else if (mode === 'video') bucket = 'video';
+
+      if (!canUseBucket(bucket)) {
+        const msgs = {
+          chat: 'Daily 20 free chats used! Upgrade Chat Pro Pass (₹49/yr) or All-in-One Bundle (₹299/yr).',
+          image: 'Daily 3 free images used! Upgrade Image Pro Pass (₹79/yr) for unlimited watermark-free HD images.',
+          audio: 'Daily 1 free .MP3 audio used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited .MP3 & Dubbing.',
+          talk: 'Daily 10 free continuous voice turns used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited Talk with AI.',
+          video: 'Daily 1 free Video Director script used! Upgrade Video Pass (₹199/yr) for unlimited Flow/Kling/Seedance/Sora.'
+        };
+        openProModal(msgs[bucket]);
         return;
       }
 
-      const modeLabels = {
-        generate: `${prompt} (${platform})`,
-        analyze: `[Analyze] ${prompt}`,
-        thumbnail: `[Thumbnail Prompts] ${prompt}`,
-        bio: `[Bio & Username] ${prompt}`,
-        timing: `[Posting Time] ${prompt} (${platform})`,
-        chat: prompt
-      };
-
-      appendMessage(modeLabels[mode] || prompt, true);
+      const displayPrompt = attachedFile ? `[File: ${attachedFile.name}] ${prompt || 'Analyze file'}` : prompt;
+      appendMessage(displayPrompt, true);
       input.value = '';
       sendBtn.disabled = true;
       showTypingLoader();
 
       try {
+        // 1. Image Generation Mode
+        if (mode === 'image') {
+          const res = await fetch('/api/generate-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt, aspectRatio })
+          });
+          const data = await res.json();
+          removeTypingLoader();
+
+          if (res.ok && data.imageBase64) {
+            const isWatermarked = !hasPlan('image');
+            const finalImage = isWatermarked
+              ? await applyBottomRightWatermark(data.imageBase64)
+              : data.imageBase64;
+
+            if (!hasPlan('image')) incrementUsage('image');
+            appendMessage(
+              `**Prompt:** ${data.enhancedPrompt}`,
+              false,
+              '',
+              {
+                imageUrl: finalImage,
+                isWatermarked,
+                watermarkBadge: isWatermarked ? 'Free Preview (Vampire Logo Watermark Applied) — Upgrade ₹79/yr to remove' : null
+              }
+            );
+          } else {
+            appendMessage(`Error: ${data.error || 'Image generation failed.'}`, false);
+          }
+          return;
+        }
+
+        // 2. Audio (.MP3) TTS & Dubbing Mode
+        if (mode === 'tts' || mode === 'dubbing') {
+          const res = await fetch('/api/generate-audio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: prompt, targetLang, mode })
+          });
+          const data = await res.json();
+          removeTypingLoader();
+
+          if (res.ok && data.audioBase64) {
+            if (!hasPlan('audio')) incrementUsage('audio');
+            appendMessage(
+              `### ${mode === 'dubbing' ? 'Dubbed Voiceover Script' : 'Generated .MP3 Voice Script'}\n${data.scriptUsed}`,
+              false,
+              data.scriptUsed,
+              { audioUrl: data.audioBase64 }
+            );
+          } else {
+            appendMessage(`Error: ${data.error || 'Audio generation failed.'}`, false);
+          }
+          return;
+        }
+
+        // 3. Text, Talk with AI, Video Director, File Analyzer, Career, Code & Creator Modes
         const res = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, language, platform, mode })
+          body: JSON.stringify({
+            prompt,
+            language,
+            platform,
+            mode,
+            fileData: attachedFile ? attachedFile.data : null,
+            fileMime: attachedFile ? attachedFile.mime : null
+          })
         });
 
         const data = await res.json();
         removeTypingLoader();
+        clearAttachedFile();
 
         if (res.ok && data.reply) {
-          appendMessage(data.reply, false, data.reply);
-          saveToHistory(prompt, language, mode === 'chat' ? 'AI Chat' : platform, mode, data.reply);
+          if (bucket === 'talk' && !hasPlan('audio')) incrementUsage('talk');
+          else if (bucket === 'video' && !hasPlan('video')) incrementUsage('video');
+          else if (bucket === 'chat' && !hasPlan('chat')) incrementUsage('chat');
 
-          if (!isPro) {
-            const updated = getCredits() - 1;
-            localStorage.setItem('hookmaster_credits', updated);
-            updateCreditUI();
+          const isVideoFree = mode === 'video' && !hasPlan('video');
+          appendMessage(
+            data.reply,
+            false,
+            data.reply,
+            isVideoFree ? { watermarkBadge: 'HookMaster AI Free Watermark Edition — Upgrade Video Pass (₹199/yr) for Clean Studio Export' } : null
+          );
+
+          saveToHistory(displayPrompt, language, mode.toUpperCase(), mode, data.reply);
+
+          if (mode === 'talk') {
+            speakAndMaybeContinue(data.reply, fromContinuousTalk || talkSessionActive);
           }
         } else {
           appendMessage(`Error: ${data.error || 'Something went wrong.'}`, false);
         }
-      } catch (err) {
+      } catch {
         removeTypingLoader();
         appendMessage('Network Error: Could not reach the server.', false);
       } finally {
@@ -1328,28 +1499,36 @@
     }
 
     function clearChat() {
+      talkSessionActive = false;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      const chatBox = document.getElementById('chat-box');
-      chatBox.innerHTML = `
+      document.getElementById('chat-box').innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next viral Reel, Thumbnail Prompt, Bio, or question.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next image, .MP3 voiceover, video director prompt, or question.</p>
         </div>
       `;
     }
 
-    function openProModal() {
+    function openProModal(customAlert = '') {
+      const msgEl = document.getElementById('limit-alert-msg');
+      if (customAlert) {
+        msgEl.style.color = '#ff758c';
+        msgEl.style.fontWeight = '600';
+        msgEl.textContent = customAlert;
+      } else {
+        msgEl.style.color = '#9ca3af';
+        msgEl.style.fontWeight = '400';
+        msgEl.textContent = 'Choose any individual pass or unlock the full studio with the All-in-One VIP Bundle!';
+      }
+      refreshPlanButtons();
       document.getElementById('pro-modal').style.display = 'flex';
     }
 
-    function closeProModal() {
-      document.getElementById('pro-modal').style.display = 'none';
-    }
+    function closeProModal() { document.getElementById('pro-modal').style.display = 'none'; }
 
     async function verifyVipKey() {
       const keyInput = document.getElementById('vip-key-input');
       const statusEl = document.getElementById('vip-status');
       const key = keyInput.value.trim().toUpperCase();
-
       if (!key) return;
 
       statusEl.style.color = '#9ca3af';
@@ -1359,22 +1538,21 @@
         const res = await fetch('/api/verify-key', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            key,
-            email: currentUser ? currentUser.email : null
-          })
+          body: JSON.stringify({ key, email: currentUser ? currentUser.email : null })
         });
         const data = await res.json();
 
         if (res.ok && data.valid) {
-          isPro = true;
-          localStorage.setItem('hookmaster_pro', 'true');
-          localStorage.setItem('hookmaster_saved_key', key);
+          userPlans = Array.from(new Set([...userPlans, ...(data.unlockedPlans || [])]));
+          localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
+          if (isFullVip()) localStorage.setItem('hookmaster_pro', 'true');
           if (currentUser) {
-            currentUser.isPro = true;
+            currentUser.plans = userPlans;
+            currentUser.isPro = isFullVip();
             localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
           }
           updateCreditUI();
+          refreshPlanButtons();
           statusEl.style.color = '#34d399';
           statusEl.textContent = data.message;
           setTimeout(closeProModal, 1400);
@@ -1382,7 +1560,7 @@
           statusEl.style.color = '#f87171';
           statusEl.textContent = data.message || 'Invalid VIP Key.';
         }
-      } catch (err) {
+      } catch {
         statusEl.style.color = '#f87171';
         statusEl.textContent = 'Server error while verifying key.';
       }
@@ -1391,9 +1569,8 @@
     function openHistory() {
       const listEl = document.getElementById('history-list');
       const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
-
       if (history.length === 0) {
-        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet. Generate your first item!</p>';
+        listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet.</p>';
       } else {
         listEl.innerHTML = '';
         history.forEach((item) => {
@@ -1411,13 +1588,11 @@
           listEl.appendChild(div);
         });
       }
-
       document.getElementById('history-modal').style.display = 'flex';
     }
 
-    function closeHistory() {
-      document.getElementById('history-modal').style.display = 'none';
-    }
+    function closeHistory() { document.getElementById('history-modal').style.display = 'none'; }
+
     updatePlaceholder();
     updateAuthUI();
     updateCreditUI();
