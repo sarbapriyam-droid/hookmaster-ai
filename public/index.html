@@ -632,7 +632,7 @@
         <div class="input-row">
           <input type="file" id="file-input" accept=".pdf,image/*,.txt,.csv" style="display:none;" onchange="handleFileSelect(event)" />
           <button class="attach-btn" title="Attach PDF or Image" onclick="document.getElementById('file-input').click()">+ File</button>
-          <input type="text" id="topic-input" placeholder="Ask anything or upload a PDF/image..." onkeypress="handleKeyPress(event)" />
+         <input type="search" id="topic-input" name="ai_prompt_search_box" autocomplete="new-password" autocorrect="off" spellcheck="false" placeholder="Ask anything or upload a PDF/image..." onkeypress="handleKeyPress(event)" />
           <button id="mic-btn" class="mic-btn" onclick="startVoiceInput()">Mic</button>
           <button id="send-btn" class="send-btn" onclick="generateContent()">Ask AI</button>
         </div>
