@@ -695,17 +695,17 @@
 
         <div class="plan-card bundle">
           <div class="plan-info">
-            <h4>5. All-in-One VIP Bundle — ₹299 / Year</h4>
+            <h4>5. All-in-One VIP Bundle — ₹399 / Year</h4>
             <p>Full Unlimited Access (Chat + Image + Audio/Dubbing + Video + 100% Watermark-Free)</p>
           </div>
-          <button id="buy-all" class="plan-buy-btn" onclick="startDirectPayment('all')">Buy ₹299</button>
+          <button id="buy-all" class="plan-buy-btn" onclick="startDirectPayment('all')">Buy ₹399</button>
         </div>
       </div>
 
       <div class="vip-box">
         <label for="vip-key-input">Already have a VIP Key? Enter below to activate:</label>
         <div class="vip-input-group">
-          <input type="text" id="vip-key-input" placeholder="e.g. HOOKVIP299" />
+          <input type="text" id="vip-key-input" placeholder="e.g. VAMPIRE15" />
           <button class="unlock-btn" onclick="verifyVipKey()">Unlock</button>
         </div>
         <div id="vip-status" class="vip-status"></div>
@@ -834,7 +834,7 @@
         image: 'Buy ₹79',
         audio: 'Buy ₹139',
         video: 'Buy ₹199',
-        all: 'Buy ₹299'
+        all: 'Buy ₹399'
       };
 
       const map = { chat: 'buy-chat', image: 'buy-image', audio: 'buy-audio', video: 'buy-video' };
@@ -1076,6 +1076,9 @@
       localStorage.removeItem('hookmaster_user');
       localStorage.removeItem('hookmaster_plans');
       localStorage.removeItem('hookmaster_pro');
+      document.getElementById('auth-name').value = '';
+      document.getElementById('auth-email').value = '';
+      document.getElementById('auth-password').value = '';
       updateAuthUI();
       updateCreditUI();
       refreshPlanButtons();
@@ -1615,7 +1618,7 @@
 
       if (!canUseBucket(bucket)) {
         const msgs = {
-          chat: 'Daily 20 free chats used! Upgrade Chat Pro Pass (₹49/yr) or All-in-One Bundle (₹299/yr).',
+          chat: 'Daily 20 free chats used! Upgrade Chat Pro Pass (₹49/yr) or All-in-One Bundle (₹399/yr).',
           image: 'Daily 3 free images used! Upgrade Image Pro Pass (₹79/yr) for unlimited watermark-free HD images.',
           audio: 'Daily 1 free .MP3 audio used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited .MP3 & Dubbing.',
           talk: 'Daily 10 free continuous voice turns used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited Talk with AI.',

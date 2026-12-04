@@ -28,7 +28,7 @@ const PLAN_CATALOG = {
   image: { name: 'Image Pro Pass (1 Year)', amountInr: 79, plans: ['image'] },
   audio: { name: 'Audio & Dubbing Pass (1 Year)', amountInr: 139, plans: ['audio'] },
   video: { name: 'Video Generation Pass (1 Year)', amountInr: 199, plans: ['video'] },
-  all: { name: 'All-in-One VIP Bundle (1 Year)', amountInr: 299, plans: ['chat', 'image', 'audio', 'video'] }
+  all: { name: 'All-in-One VIP Bundle (1 Year)', amountInr: 399, plans: ['chat', 'image', 'audio', 'video'] }
 };
 
 const DEVELOPER_VIP_KEYS = {
@@ -37,7 +37,9 @@ const DEVELOPER_VIP_KEYS = {
   AUDIOPRO139: ['audio'],
   VIDEOPRO199: ['video'],
   HOOKVIP299: ['chat', 'image', 'audio', 'video'],
-  DEVVAMPIRE: ['chat', 'image', 'audio', 'video']
+  HOOKVIP399: ['chat', 'image', 'audio', 'video'],
+  DEVVAMPIRE: ['chat', 'image', 'audio', 'video'],
+  VAMPIRE15: ['chat', 'image', 'audio', 'video']
 };
 
 const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
