@@ -3,7 +3,8 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
-const admin = require('firebase-admin');
+const admin = require('firebase-admin');const { initializeApp, cert, getApps } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
 const Razorpay = require('razorpay');
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 const { GoogleGenAI } = require('@google/genai');
@@ -17,18 +18,20 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
-
 let adminDb = null;
 if (process.env.FIREBASE_SERVICE_ACCOUNT && FIREBASE_DB_URL) {
   try {
     const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-    if (!admin.apps.length) {
-      admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
-        databaseURL: FIREBASE_DB_URL
-      });
+    if (serviceAccount.private_key) {
+      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
     }
-    adminDb = admin.database();
+    const firebaseApp = getApps().length
+      ? getApps()[0]
+      : initializeApp({
+          credential: cert(serviceAccount),
+          databaseURL: FIREBASE_DB_URL
+        });
+    adminDb = getDatabase(firebaseApp);
     console.log('Firebase Admin SDK initialized successfully.');
   } catch (err) {
     console.error('Firebase Admin SDK init error:', err.message);
