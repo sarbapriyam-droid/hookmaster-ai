@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
+const admin = require('firebase-admin');
 const Razorpay = require('razorpay');
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 const { GoogleGenAI } = require('@google/genai');
@@ -16,6 +17,23 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
+
+let adminDb = null;
+if (process.env.FIREBASE_SERVICE_ACCOUNT && FIREBASE_DB_URL) {
+  try {
+    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    if (!admin.apps.length) {
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        databaseURL: FIREBASE_DB_URL
+      });
+    }
+    adminDb = admin.database();
+    console.log('Firebase Admin SDK initialized successfully.');
+  } catch (err) {
+    console.error('Firebase Admin SDK init error:', err.message);
+  }
+}
 
 const RAZORPAY_KEY_ID = (process.env.RAZORPAY_KEY_ID || '').trim();
 const RAZORPAY_KEY_SECRET = (process.env.RAZORPAY_KEY_SECRET || '').trim();
@@ -89,6 +107,25 @@ async function getUser(email, { forceFirebase = false } = {}) {
   if (!cleanEmail) return null;
   const userId = emailToKey(cleanEmail);
 
+  if (adminDb) {
+    try {
+      const snapshot = await adminDb.ref(`users/${userId}`).get();
+      if (snapshot.exists()) {
+        const normalized = sanitizeUserRecord(snapshot.val(), cleanEmail);
+        memoryUsers[userId] = normalized;
+        return normalized;
+      }
+      if (forceFirebase) {
+        delete memoryUsers[userId];
+        return null;
+      }
+      return memoryUsers[userId] || null;
+    } catch (err) {
+      console.error('Admin SDK getUser error:', err);
+      return forceFirebase ? null : (memoryUsers[userId] || null);
+    }
+  }
+
   if (!FIREBASE_DB_URL) {
     return memoryUsers[userId] || null;
   }
@@ -132,6 +169,11 @@ async function saveUser(email, userData) {
   const normalized = sanitizeUserRecord(userData, cleanEmail);
   memoryUsers[userId] = normalized;
 
+  if (adminDb) {
+    await adminDb.ref(`users/${userId}`).set(normalized);
+    return normalized;
+  }
+
   if (!FIREBASE_DB_URL) {
     console.warn('FIREBASE_DB_URL is not configured; saving only in memoryUsers.');
     return normalized;
@@ -164,8 +206,17 @@ function buildPublicUser(user) {
 // Health & DB Check Route
 app.get('/api/health', async (req, res) => {
   const dbConfigured = Boolean(FIREBASE_DB_URL);
+  const adminSdkActive = Boolean(adminDb);
   let dbReachable = false;
-  if (dbConfigured) {
+
+  if (adminDb) {
+    try {
+      await adminDb.ref('.info/connected').get();
+      dbReachable = true;
+    } catch {
+      dbReachable = false;
+    }
+  } else if (dbConfigured) {
     try {
       const check = await fetch(`${FIREBASE_DB_URL}/.json?shallow=true`);
       dbReachable = check.ok;
@@ -173,8 +224,10 @@ app.get('/api/health', async (req, res) => {
       dbReachable = false;
     }
   }
+
   return res.json({
     ok: true,
+    adminSdkActive,
     dbConfigured,
     dbReachable,
     razorpayConfigured: Boolean(razorpay)
