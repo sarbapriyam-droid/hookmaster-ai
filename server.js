@@ -15,10 +15,10 @@ app.use(express.json({ limit: '20mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').replace(/\/$/, '');
+const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
 
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const RAZORPAY_KEY_ID = (process.env.RAZORPAY_KEY_ID || '').trim();
+const RAZORPAY_KEY_SECRET = (process.env.RAZORPAY_KEY_SECRET || '').trim();
 const razorpay = (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET)
   ? new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET })
   : null;
@@ -49,12 +49,16 @@ const NEURAL_VOICES = {
   en: { female: 'en-IN-NeerjaNeural', male: 'en-IN-PrabhatNeural' }
 };
 
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
 function emailToKey(email) {
-  return crypto.createHash('md5').update(String(email).trim().toLowerCase()).digest('hex');
+  return crypto.createHash('md5').update(normalizeEmail(email)).digest('hex');
 }
 
 function hashPassword(password) {
-  return crypto.createHash('sha256').update(String(password)).digest('hex');
+  return crypto.createHash('sha256').update(String(password || '')).digest('hex');
 }
 
 function normalizePlans(user) {
@@ -63,8 +67,24 @@ function normalizePlans(user) {
   return Array.from(plans);
 }
 
-async function getUser(email) {
-  const cleanEmail = String(email).trim().toLowerCase();
+function sanitizeUserRecord(user, fallbackEmail = '') {
+  const cleanEmail = normalizeEmail(user?.email || fallbackEmail);
+  const plans = normalizePlans(user);
+  return {
+    name: String(user?.name || '').trim(),
+    email: cleanEmail,
+    password: String(user?.password || ''),
+    isPro: plans.length === 4 || Boolean(user?.isPro),
+    plans,
+    payments: Array.isArray(user?.payments) ? user.payments : [],
+    createdAt: user?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+async function getUser(email, { forceFirebase = false } = {}) {
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) return null;
   const userId = emailToKey(cleanEmail);
 
   if (!FIREBASE_DB_URL) {
@@ -72,66 +92,115 @@ async function getUser(email) {
   }
 
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`);
+    const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
+      cache: 'no-store'
+    });
     if (!res.ok) {
-      console.error(`Firebase read failed (${res.status}) for ${cleanEmail}`);
-      return memoryUsers[userId] || null;
+      const errText = await res.text().catch(() => '');
+      console.error(`Firebase read failed (${res.status}) for ${cleanEmail}: ${errText}`);
+      return forceFirebase ? null : (memoryUsers[userId] || null);
     }
+
     const data = await res.json();
-    if (data) {
-      memoryUsers[userId] = data;
-      return data;
+    if (data && typeof data === 'object') {
+      const normalized = sanitizeUserRecord(data, cleanEmail);
+      memoryUsers[userId] = normalized;
+      return normalized;
     }
+
+    if (forceFirebase) {
+      delete memoryUsers[userId];
+      return null;
+    }
+
     return memoryUsers[userId] || null;
   } catch (err) {
     console.error('Firebase getUser error:', err);
-    return memoryUsers[userId] || null;
+    return forceFirebase ? null : (memoryUsers[userId] || null);
   }
 }
 
 async function saveUser(email, userData) {
-  const cleanEmail = String(email).trim().toLowerCase();
+  const cleanEmail = normalizeEmail(email);
+  if (!cleanEmail) {
+    throw new Error('Valid email is required to save user.');
+  }
+
   const userId = emailToKey(cleanEmail);
-  memoryUsers[userId] = userData;
+  const normalized = sanitizeUserRecord(userData, cleanEmail);
+  memoryUsers[userId] = normalized;
 
   if (!FIREBASE_DB_URL) {
-    return;
+    console.warn('FIREBASE_DB_URL is not configured; saving only in memoryUsers.');
+    return normalized;
   }
 
   const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(userData)
+    body: JSON.stringify(normalized)
   });
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     throw new Error(`Firebase save failed (${res.status}): ${errText}`);
   }
+
+  return normalized;
 }
+
+function buildPublicUser(user) {
+  const plans = normalizePlans(user);
+  return {
+    name: user.name,
+    email: normalizeEmail(user.email),
+    isPro: plans.length === 4 || Boolean(user.isPro),
+    plans
+  };
+}
+
+// Health & DB Check Route
+app.get('/api/health', async (req, res) => {
+  const dbConfigured = Boolean(FIREBASE_DB_URL);
+  let dbReachable = false;
+  if (dbConfigured) {
+    try {
+      const check = await fetch(`${FIREBASE_DB_URL}/.json?shallow=true`);
+      dbReachable = check.ok;
+    } catch {
+      dbReachable = false;
+    }
+  }
+  return res.json({
+    ok: true,
+    dbConfigured,
+    dbReachable,
+    razorpayConfigured: Boolean(razorpay)
+  });
+});
 
 // Auth Routes
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, password } = req.body || {};
-    if (!name || !email || !password) {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = normalizeEmail(email);
+    const cleanPassword = String(password || '').trim();
+
+    if (!cleanName || !cleanEmail || !cleanPassword) {
       return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
 
-    const cleanName = String(name).trim();
-    const cleanEmail = String(email).trim().toLowerCase();
-    const cleanPassword = String(password).trim();
-
-    if (!cleanName || !cleanEmail || !cleanPassword) {
-      return res.status(400).json({ error: 'Please fill in all fields properly.' });
+    if (cleanPassword.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters long.' });
     }
 
-    const existing = await getUser(cleanEmail);
+    const existing = await getUser(cleanEmail, { forceFirebase: true });
     if (existing) {
       return res.status(409).json({ error: 'Account already exists! Please login instead.' });
     }
 
-    const newUser = {
+    const newUser = sanitizeUserRecord({
       name: cleanName,
       email: cleanEmail,
       password: hashPassword(cleanPassword),
@@ -139,12 +208,13 @@ app.post('/api/register', async (req, res) => {
       plans: [],
       payments: [],
       createdAt: new Date().toISOString()
-    };
+    }, cleanEmail);
 
     await saveUser(cleanEmail, newUser);
-    return res.json({
+
+    return res.status(201).json({
       success: true,
-      user: { name: newUser.name, email: cleanEmail, isPro: false, plans: [] }
+      user: buildPublicUser(newUser)
     });
   } catch (err) {
     console.error('Register error:', err);
@@ -155,22 +225,23 @@ app.post('/api/register', async (req, res) => {
 app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body || {};
-    if (!email || !password) {
+    const cleanEmail = normalizeEmail(email);
+    const cleanPassword = String(password || '').trim();
+
+    if (!cleanEmail || !cleanPassword) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const cleanPassword = String(password).trim();
-    const user = await getUser(cleanEmail);
+    const user = await getUser(cleanEmail, { forceFirebase: true });
+    const incomingHash = hashPassword(cleanPassword);
 
-    if (!user || user.password !== hashPassword(cleanPassword)) {
+    if (!user || !user.password || user.password !== incomingHash) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    const plans = normalizePlans(user);
     return res.json({
       success: true,
-      user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
+      user: buildPublicUser(user)
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -181,15 +252,14 @@ app.post('/api/login', async (req, res) => {
 app.post('/api/user-status', async (req, res) => {
   try {
     const { email } = req.body || {};
-    if (!email) return res.status(400).json({ error: 'Email required' });
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return res.status(400).json({ error: 'Email required' });
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const user = await getUser(cleanEmail);
+    const user = await getUser(cleanEmail, { forceFirebase: true });
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const plans = normalizePlans(user);
     return res.json({
-      user: { name: user.name, email: user.email, isPro: plans.length === 4, plans }
+      user: buildPublicUser(user)
     });
   } catch (err) {
     console.error('User status error:', err);
@@ -205,6 +275,7 @@ app.post('/api/create-order', async (req, res) => {
     }
 
     const { planId, amount, currency = 'INR', receipt, email } = req.body || {};
+    const cleanEmail = normalizeEmail(email);
     const selected = planId ? PLAN_CATALOG[planId] : null;
     const amountPaise = selected ? selected.amountInr * 100 : Number(amount);
 
@@ -216,7 +287,7 @@ app.post('/api/create-order', async (req, res) => {
       amount: Math.round(amountPaise),
       currency,
       receipt: receipt || `hm_${planId || 'custom'}_${Date.now()}`,
-      notes: { planId: planId || 'custom', email: email || 'guest' }
+      notes: { planId: planId || 'custom', email: cleanEmail || 'guest' }
     });
 
     return res.json({
@@ -261,10 +332,10 @@ app.post('/api/verify-payment', async (req, res) => {
     const selected = PLAN_CATALOG[planId] || PLAN_CATALOG.all;
     let finalPlans = [...selected.plans];
     let savedToAccount = false;
+    const cleanEmail = normalizeEmail(email);
 
-    if (email) {
-      const cleanEmail = String(email).trim().toLowerCase();
-      const user = await getUser(cleanEmail);
+    if (cleanEmail) {
+      const user = await getUser(cleanEmail, { forceFirebase: true });
       if (user) {
         const merged = new Set([...normalizePlans(user), ...selected.plans]);
         finalPlans = Array.from(merged);
@@ -310,10 +381,10 @@ app.post('/api/verify-key', async (req, res) => {
 
     let savedToAccount = false;
     let finalPlans = [...unlockedPlans];
+    const cleanEmail = normalizeEmail(email);
 
-    if (email) {
-      const cleanEmail = String(email).trim().toLowerCase();
-      const user = await getUser(cleanEmail);
+    if (cleanEmail) {
+      const user = await getUser(cleanEmail, { forceFirebase: true });
       if (user) {
         const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
         finalPlans = Array.from(merged);
