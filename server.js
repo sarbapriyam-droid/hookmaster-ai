@@ -198,11 +198,39 @@ async function saveUser(email, userData) {
 
 function buildPublicUser(user) {
   const plans = normalizePlans(user);
+  const payments = Array.isArray(user?.payments) ? user.payments : [];
+  const lastActivation = payments.length
+    ? payments[payments.length - 1].paidAt
+    : (plans.length ? (user.updatedAt || user.createdAt) : null);
+
+  let expiresAt = null;
+  if (lastActivation && plans.length > 0) {
+    const expDate = new Date(lastActivation);
+    expDate.setFullYear(expDate.getFullYear() + 1);
+    expiresAt = expDate.toISOString();
+  }
+
   return {
     name: user.name,
     email: normalizeEmail(user.email),
     isPro: plans.length === 4 || Boolean(user.isPro),
-    plans
+    plans,
+    createdAt: user.createdAt || null,
+    activatedAt: lastActivation,
+    expiresAt,
+    payments: payments.slice(-5).reverse()
+  };
+}
+
+  return {
+    name: user.name,
+    email: normalizeEmail(user.email),
+    isPro: plans.length === 4 || Boolean(user.isPro),
+    plans,
+    createdAt: user.createdAt || null,
+    activatedAt: lastActivation,
+    expiresAt,
+    payments: payments.slice(-5).reverse()
   };
 }
 
@@ -441,17 +469,25 @@ app.post('/api/verify-key', async (req, res) => {
     let finalPlans = [...unlockedPlans];
     const cleanEmail = normalizeEmail(email);
 
-    if (cleanEmail) {
-      const user = await getUser(cleanEmail, { forceFirebase: true });
-      if (user) {
-        const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
-        finalPlans = Array.from(merged);
-        user.plans = finalPlans;
-        user.isPro = finalPlans.length === 4;
-        await saveUser(cleanEmail, user);
-        savedToAccount = true;
-      }
-    }
+   if (cleanEmail) {
+  const user = await getUser(cleanEmail, { forceFirebase: true });
+  if (user) {
+    const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
+    finalPlans = Array.from(merged);
+    user.plans = finalPlans;
+    user.isPro = finalPlans.length === 4;
+    user.payments = Array.isArray(user.payments) ? user.payments : [];
+    user.payments.push({
+      planId: unlockedPlans.length === 4 ? 'all' : unlockedPlans[0],
+      amountInr: 0,
+      paymentId: `VIP_KEY_${formattedKey}`,
+      orderId: 'VIP_PASS',
+      paidAt: new Date().toISOString()
+    });
+    await saveUser(cleanEmail, user);
+    savedToAccount = true;
+  }
+}
 
     return res.json({
       valid: true,
