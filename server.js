@@ -3,8 +3,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
-const admin = require('firebase-admin');const { initializeApp, cert, getApps } = require('firebase-admin/app');
+const { initializeApp, cert, getApps } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
+const { getAuth } = require('firebase-admin/auth');
 const Razorpay = require('razorpay');
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 const { GoogleGenAI } = require('@google/genai');
@@ -18,6 +19,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
+
 let adminDb = null;
 if (process.env.FIREBASE_SERVICE_ACCOUNT && FIREBASE_DB_URL) {
   try {
@@ -97,6 +99,7 @@ function sanitizeUserRecord(user, fallbackEmail = '') {
     name: String(user?.name || '').trim(),
     email: cleanEmail,
     password: String(user?.password || ''),
+    authProvider: String(user?.authProvider || 'email'),
     isPro: plans.length === 4 || Boolean(user?.isPro),
     plans,
     payments: Array.isArray(user?.payments) ? user.payments : [],
@@ -222,18 +225,6 @@ function buildPublicUser(user) {
   };
 }
 
-  return {
-    name: user.name,
-    email: normalizeEmail(user.email),
-    isPro: plans.length === 4 || Boolean(user.isPro),
-    plans,
-    createdAt: user.createdAt || null,
-    activatedAt: lastActivation,
-    expiresAt,
-    payments: payments.slice(-5).reverse()
-  };
-}
-
 // Health & DB Check Route
 app.get('/api/health', async (req, res) => {
   const dbConfigured = Boolean(FIREBASE_DB_URL);
@@ -290,6 +281,7 @@ app.post('/api/register', async (req, res) => {
       name: cleanName,
       email: cleanEmail,
       password: hashPassword(cleanPassword),
+      authProvider: 'email',
       isPro: false,
       plans: [],
       payments: [],
@@ -332,6 +324,53 @@ app.post('/api/login', async (req, res) => {
   } catch (err) {
     console.error('Login error:', err);
     return res.status(500).json({ error: 'Database error while logging in.' });
+  }
+});
+
+// Direct Gmail / Google Sign-In Route
+app.post('/api/google-login', async (req, res) => {
+  try {
+    const { idToken } = req.body || {};
+    if (!idToken) {
+      return res.status(400).json({ error: 'Google token required.' });
+    }
+    if (!getApps().length) {
+      return res.status(500).json({ error: 'Firebase Admin not initialized.' });
+    }
+
+    const decoded = await getAuth().verifyIdToken(idToken);
+    const cleanEmail = normalizeEmail(decoded.email);
+    if (!cleanEmail) {
+      return res.status(400).json({ error: 'Valid Google email not found.' });
+    }
+
+    const cleanName = String(decoded.name || cleanEmail.split('@')[0]).trim();
+    let user = await getUser(cleanEmail, { forceFirebase: true });
+
+    if (!user) {
+      user = sanitizeUserRecord({
+        name: cleanName,
+        email: cleanEmail,
+        password: '',
+        authProvider: 'google',
+        isPro: false,
+        plans: [],
+        payments: [],
+        createdAt: new Date().toISOString()
+      }, cleanEmail);
+      await saveUser(cleanEmail, user);
+    } else if (!user.name && cleanName) {
+      user.name = cleanName;
+      await saveUser(cleanEmail, user);
+    }
+
+    return res.json({
+      success: true,
+      user: buildPublicUser(user)
+    });
+  } catch (err) {
+    console.error('Google login error:', err);
+    return res.status(401).json({ error: 'Google authentication failed.' });
   }
 });
 
@@ -469,25 +508,25 @@ app.post('/api/verify-key', async (req, res) => {
     let finalPlans = [...unlockedPlans];
     const cleanEmail = normalizeEmail(email);
 
-   if (cleanEmail) {
-  const user = await getUser(cleanEmail, { forceFirebase: true });
-  if (user) {
-    const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
-    finalPlans = Array.from(merged);
-    user.plans = finalPlans;
-    user.isPro = finalPlans.length === 4;
-    user.payments = Array.isArray(user.payments) ? user.payments : [];
-    user.payments.push({
-      planId: unlockedPlans.length === 4 ? 'all' : unlockedPlans[0],
-      amountInr: 0,
-      paymentId: `VIP_KEY_${formattedKey}`,
-      orderId: 'VIP_PASS',
-      paidAt: new Date().toISOString()
-    });
-    await saveUser(cleanEmail, user);
-    savedToAccount = true;
-  }
-}
+    if (cleanEmail) {
+      const user = await getUser(cleanEmail, { forceFirebase: true });
+      if (user) {
+        const merged = new Set([...normalizePlans(user), ...unlockedPlans]);
+        finalPlans = Array.from(merged);
+        user.plans = finalPlans;
+        user.isPro = finalPlans.length === 4;
+        user.payments = Array.isArray(user.payments) ? user.payments : [];
+        user.payments.push({
+          planId: unlockedPlans.length === 4 ? 'all' : unlockedPlans[0],
+          amountInr: 0,
+          paymentId: `VIP_KEY_${formattedKey}`,
+          orderId: 'VIP_PASS',
+          paidAt: new Date().toISOString()
+        });
+        await saveUser(cleanEmail, user);
+        savedToAccount = true;
+      }
+    }
 
     return res.json({
       valid: true,
@@ -543,7 +582,7 @@ app.post('/api/generate-image', async (req, res) => {
 
 app.post('/api/generate-video', async (req, res) => {
   try {
-    const { prompt, aspectRatio = '16:9', language = 'Pure English' } = req.body || {};
+    const { prompt, aspectRatio = '16:9', language = 'Pure English', style = 'Cinematic 8K' } = req.body || {};
     if (!prompt || !String(prompt).trim()) {
       return res.status(400).json({ error: 'Please enter a video prompt!' });
     }
@@ -555,22 +594,29 @@ app.post('/api/generate-video', async (req, res) => {
     if (aspectRatio === '1:1') { width = 960; height = 960; }
 
     let scenes = [
-      `${cleanPrompt}, wide establishing cinematic shot, dramatic volumetric lighting, 8k photorealistic`,
-      `${cleanPrompt}, dynamic close-up action angle, shallow depth of field, cinematic color grading, 8k`,
-      `${cleanPrompt}, epic finale shot, glowing atmosphere, ultra detailed masterpiece, 8k`
+      `${cleanPrompt}, ${style}, wide establishing shot, dramatic volumetric lighting, ultra detailed, 8k`,
+      `${cleanPrompt}, ${style}, medium tracking shot, dynamic motion, shallow depth of field, 8k`,
+      `${cleanPrompt}, ${style}, intense close-up angle, rich cinematic color grading, sharp focus, 8k`,
+      `${cleanPrompt}, ${style}, epic grand finale shot, glowing atmosphere, masterpiece, 8k`
     ];
+    let sceneCaptions = [cleanPrompt, cleanPrompt, cleanPrompt, cleanPrompt];
     let caption = cleanPrompt;
 
     try {
       const planRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `You are an AI Film Director. Create a 3-shot visual sequence for this video prompt: "${cleanPrompt}".
-Return ONLY valid JSON in this exact format (no markdown backticks):
-{"scenes":["detailed English visual prompt for shot 1","detailed English visual prompt for shot 2","detailed English visual prompt for shot 3"],"caption":"A short punchy 1-sentence cinematic subtitle in ${language}"}`
+        contents: `You are an elite AI Film Director. Create a 4-shot continuous visual storyboard for: "${cleanPrompt}" in "${style}" visual style. Keep the main subject and lighting consistent across all 4 shots.
+Return ONLY valid JSON (no markdown backticks):
+{"scenes":["shot 1 English prompt","shot 2 English prompt","shot 3 English prompt","shot 4 English prompt"],"sceneCaptions":["short 4-6 word subtitle 1 in ${language}","short 4-6 word subtitle 2 in ${language}","short 4-6 word subtitle 3 in ${language}","short 4-6 word subtitle 4 in ${language}"],"caption":"One punchy overall cinematic title in ${language}"}`
       });
       const cleaned = (planRes.text || '').replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleaned);
-      if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 3) scenes = parsed.scenes.slice(0, 3);
+      if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 4) {
+        scenes = parsed.scenes.slice(0, 4).map(s => `${s}, ${style}, 8k`);
+      }
+      if (Array.isArray(parsed.sceneCaptions) && parsed.sceneCaptions.length >= 4) {
+        sceneCaptions = parsed.sceneCaptions.slice(0, 4);
+      }
       if (parsed.caption) caption = parsed.caption;
     } catch {}
 
@@ -578,10 +624,11 @@ Return ONLY valid JSON in this exact format (no markdown backticks):
     const frames = await Promise.all([
       fetchImageBase64(scenes[0], width, height, baseSeed + 1),
       fetchImageBase64(scenes[1], width, height, baseSeed + 2),
-      fetchImageBase64(scenes[2], width, height, baseSeed + 3)
+      fetchImageBase64(scenes[2], width, height, baseSeed + 3),
+      fetchImageBase64(scenes[3], width, height, baseSeed + 4)
     ]);
 
-    return res.json({ frames, scenes, caption });
+    return res.json({ frames, scenes, sceneCaptions, caption });
   } catch {
     return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
   }
@@ -589,7 +636,15 @@ Return ONLY valid JSON in this exact format (no markdown backticks):
 
 app.post('/api/generate-audio', async (req, res) => {
   try {
-    const { text, targetLang = 'bn', gender = 'female', mode = 'tts' } = req.body || {};
+    const {
+      text,
+      targetLang = 'bn',
+      gender = 'female',
+      mode = 'tts',
+      speed = '1.0',
+      pitch = 'default'
+    } = req.body || {};
+
     if (!text || !String(text).trim()) {
       return res.status(400).json({ error: 'Please enter text or script to generate audio!' });
     }
@@ -615,10 +670,31 @@ app.post('/api/generate-audio', async (req, res) => {
     const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
     const voiceName = langVoices[gender] || langVoices.female;
 
+    const rateMap = {
+      '0.75': '-25%',
+      '0.9': '-10%',
+      '1.0': '+0%',
+      '1.15': '+15%',
+      '1.25': '+25%',
+      '1.4': '+40%'
+    };
+    const pitchMap = {
+      deep: '-8Hz',
+      default: '+0Hz',
+      bright: '+8Hz'
+    };
+
+    const rateValue = rateMap[String(speed)] || '+0%';
+    const pitchValue = pitchMap[pitch] || '+0Hz';
+
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
 
-    const { audioStream } = tts.toStream(finalScript.slice(0, 2000));
+    const { audioStream } = tts.toStream(finalScript.slice(0, 2000), {
+      rate: rateValue,
+      pitch: pitchValue
+    });
+
     const chunks = [];
     for await (const chunk of audioStream) chunks.push(chunk);
     const mp3Buffer = Buffer.concat(chunks);
@@ -626,7 +702,9 @@ app.post('/api/generate-audio', async (req, res) => {
     return res.json({
       audioBase64: `data:audio/mp3;base64,${mp3Buffer.toString('base64')}`,
       scriptUsed: finalScript,
-      voiceUsed: voiceName
+      voiceUsed: voiceName,
+      speedUsed: speed,
+      pitchUsed: pitch
     });
   } catch (err) {
     console.error('TTS Error:', err);
