@@ -559,7 +559,7 @@
   </header>
 
   <div class="chips-bar">
-    <div class="chip hot-chip" onclick="useChip('রাত ২টোয় রহস্যময় পুরনো বাড়ির গল্প', 'reelpack')">Full Viral Reel Pack</div>
+    <div class="chip hot-chip" onclick="useChip('রাত ২টোয় রহস্যময় পুরনো বাড়ির গল্প', 'reelpack')">Full Viral Reel Pack</div>
     <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">Talking AI Video</div>
     <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image + Thumb</div>
     <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3 + .SRT</div>
@@ -1741,7 +1741,7 @@
         const res = await fetch('/api/generate-audio', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, targetLang, gender, speed, pitch, mode: 'tts' })
+          body: JSON.stringify({ text, targetLang, gender, speed, pitch, mode: 'talk' })
         });
         const data = await res.json();
         if (res.ok && data.audioBase64) {

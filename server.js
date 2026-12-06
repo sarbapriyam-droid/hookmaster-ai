@@ -242,6 +242,40 @@ async function rewardReferrerIfValid(refCode, newEmail) {
   }
 }
 
+// Phonetic Script Cleaner for Crystal-Clear Neural Voice Pronunciation
+async function cleanScriptForSpeech(rawText, targetLang = 'bn', gender = 'female', mode = 'tts') {
+  let finalScript = String(rawText || '').trim();
+  const langRules = {
+    bn: `Convert this text into 100% pure, natural spoken Bengali script (বাংলা লিপি) for a ${gender} voiceover.
+CRITICAL PRONUNCIATION RULES:
+1. Transliterate ALL English words, brand names, and numbers into natural phonetic Bengali spelling so a Bengali TTS engine reads them smoothly (e.g., write "ভিডিও" instead of "Video", "সাবস্ক্রাইব" instead of "Subscribe", "হুকমাস্টার এআই" instead of "HookMaster AI", "দুটো" instead of "2 AM").
+2. Keep 0 English letters (A-Z) in the output if the language is Bengali.
+3. Add natural commas (,) and dari (।) for realistic human breathing pauses.
+4. Output ONLY the clean spoken Bengali text without any labels or markdown.`,
+    hi: `Convert this text into 100% pure, natural spoken Hindi Devanagari script (हिन्दी) for a ${gender} voiceover. Transliterate all English words and numbers into phonetic Hindi (e.g., "वीडियो", "सब्सक्राइब") with zero English letters (A-Z). Add commas and purna viram (।) for natural pauses. Output ONLY the clean spoken text.`,
+    en: `Rewrite this script into crystal-clear, natural spoken Indian English for a ${gender} voiceover. Expand abbreviations and numbers into spoken words (e.g., "2 AM" -> "two A M", "AI" -> "A I"). Add commas for smooth breathing pauses. Output ONLY the clean spoken text.`
+  };
+
+  const rule = langRules[targetLang] || langRules.bn;
+  const taskPrefix = mode === 'dubbing'
+    ? 'Translate and naturally dub the meaning of the following text:\n\n'
+    : 'Optimize the exact text below for crystal-clear voiceover pronunciation:\n\n';
+
+  for (const modelName of MODELS) {
+    try {
+      const aiRes = await ai.models.generateContent({
+        model: modelName,
+        contents: `${rule}\n\n${taskPrefix}${finalScript}`
+      });
+      if (aiRes.text && aiRes.text.trim()) {
+        return aiRes.text.trim().replace(/[*#`_]/g, '');
+      }
+    } catch {}
+  }
+  return finalScript.replace(/[*#`_]/g, '');
+}
+
+// Studio-Grade 48kHz 192kbps Neural MP3 Synthesizer
 async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
   const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
   const voiceName = langVoices[gender] || langVoices.female;
@@ -255,13 +289,13 @@ async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'fema
     '1.4': '+40%'
   };
   const pitchMap = {
-    deep: '-8Hz',
+    deep: '-5Hz',
     default: '+0Hz',
-    bright: '+8Hz'
+    bright: '+5Hz'
   };
 
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_48KHZ_192KBITRATE_MONO_MP3);
 
   const { audioStream } = tts.toStream(String(scriptText).slice(0, 2200), {
     rate: rateMap[String(speed)] || '+0%',
@@ -812,7 +846,11 @@ Return ONLY valid JSON (no markdown backticks):
     const framePromises = fetchFramesSafely(scenes, width, height, baseSeed);
 
     const voicePromise = withVoiceover
-      ? synthesizeMp3Base64(narrationScript, targetLang, gender, speed, pitch).catch(() => null)
+      ? (async () => {
+          const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
+          narrationScript = cleanNarration;
+          return synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
+        })().catch(() => null)
       : Promise.resolve(null);
 
     const [frames, voiceResult] = await Promise.all([framePromises, voicePromise]);
@@ -898,10 +936,13 @@ Return ONLY valid JSON (no markdown backticks):
       `${packData.scenes[3] || cleanPrompt}, ${style}`
     ];
 
+    const cleanNarration = await cleanScriptForSpeech(packData.narration, targetLang, gender, 'tts');
+    packData.narration = cleanNarration;
+
     const baseSeed = Math.floor(Math.random() * 900000);
     const [frames, voiceResult] = await Promise.all([
       fetchFramesSafely(styledScenes, width, height, baseSeed),
-      synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch(() => null)
+      synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch).catch(() => null)
     ]);
 
     const markdownSummary = `### 1. Explosive 3-Second Viral Hook\n${packData.hook}\n\n### 2. Spoken Voiceover Script (${voiceLangLabel})\n${packData.narration}\n\n### 3. Ready-to-Post Caption & Hashtags\n${packData.captionText}`;
@@ -935,23 +976,9 @@ app.post('/api/generate-audio', async (req, res) => {
       return res.status(400).json({ error: 'Please enter text or script to generate audio!' });
     }
 
-    let finalScript = String(text).trim();
-    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
-    const langLabel = langNames[targetLang] || 'Bengali';
-
-    for (const modelName of MODELS) {
-      try {
-        const promptInstruction = mode === 'dubbing'
-          ? `Translate and naturally dub this script into fluent, crystal-clear spoken ${langLabel} for a ${gender} voiceover. Use proper punctuation (commas, full stops/dari) for natural breathing pauses. Output ONLY the clean spoken script without any headings, labels, or markdown:\n\n${finalScript}`
-          : `Optimize this text so a ${langLabel} neural voice reads it with 100% clear, natural pronunciation and proper pauses (keep the exact meaning and language ${langLabel}, fix any awkward spelling/punctuation). Output ONLY the clean spoken text without headings or markdown:\n\n${finalScript}`;
-
-        const aiRes = await ai.models.generateContent({ model: modelName, contents: promptInstruction });
-        if (aiRes.text) {
-          finalScript = aiRes.text.trim();
-          break;
-        }
-      } catch {}
-    }
+    const finalScript = mode === 'talk'
+      ? String(text).trim().replace(/[*#`_]/g, '')
+      : await cleanScriptForSpeech(text, targetLang, gender, mode);
 
     const { audioBase64, voiceName } = await synthesizeMp3Base64(finalScript, targetLang, gender, speed, pitch);
 
@@ -987,8 +1014,11 @@ app.post('/api/generate', async (req, res) => {
   if (mode === 'talk') {
     systemInstruction = `
 You are "HookMaster AI", having a natural live voice conversation with the user.
-Give ONE clear, helpful, natural spoken response (2 to 4 crisp sentences) so it sounds great when read aloud.
-Do NOT use markdown symbols like **, ###, or bullet points. Respond in ${language}.
+Give ONE clear, helpful, natural spoken response (2 to 3 crisp sentences).
+CRITICAL PRONUNCIATION RULE:
+- If responding in Bengali or Mix, write ALL English words and numbers in pure phonetic Bengali script (e.g., write "ভিডিও" instead of "Video", "এআই" instead of "AI", "ক্রেডিট" instead of "Credit") with ZERO English letters (A-Z) so the Bengali voice reads it smoothly.
+- If responding in Hindi, write everything in pure Devanagari script with zero English letters.
+- Do NOT use markdown symbols like **, ###, or bullet points. Use commas and dari (।) for natural pauses. Respond in ${language}.
 `;
   } else if (mode === 'file') {
     systemInstruction = `
