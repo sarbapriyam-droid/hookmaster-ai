@@ -679,12 +679,46 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-async function fetchImageBase64(promptText, width, height, seed) {
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Image engine busy');
-  const buf = Buffer.from(await response.arrayBuffer());
-  return `data:image/jpeg;base64,${buf.toString('base64')}`;
+// Safe Image Fetcher with Retry & Timeout
+async function fetchImageBase64(promptText, width, height, seed, retries = 2) {
+  const safePrompt = String(promptText || 'cinematic scene').slice(0, 220);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 14000);
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (response.ok) {
+        const buf = Buffer.from(await response.arrayBuffer());
+        if (buf.length > 1000) {
+          return `data:image/jpeg;base64,${buf.toString('base64')}`;
+        }
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 700));
+  }
+  throw new Error('Image engine busy');
+}
+
+// Sequential Frame Generator with Fallback (Prevents Rate-Limit Crashes)
+async function fetchFramesSafely(scenes, width, height, baseSeed) {
+  const frames = [];
+  for (let i = 0; i < 4; i++) {
+    try {
+      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1, 2);
+      frames.push(frame);
+    } catch {
+      if (frames.length > 0) {
+        frames.push(frames[frames.length - 1]);
+      } else {
+        throw new Error('All frame attempts failed');
+      }
+    }
+  }
+  return frames;
 }
 
 app.post('/api/generate-image', async (req, res) => {
@@ -709,7 +743,7 @@ app.post('/api/generate-image', async (req, res) => {
     } catch {}
 
     const seed = Math.floor(Math.random() * 999999);
-    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed);
+    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed, 2);
 
     return res.json({ imageBase64, enhancedPrompt });
   } catch {
@@ -775,12 +809,7 @@ Return ONLY valid JSON (no markdown backticks):
     } catch {}
 
     const baseSeed = Math.floor(Math.random() * 900000);
-    const framePromises = Promise.all([
-      fetchImageBase64(scenes[0], width, height, baseSeed + 1),
-      fetchImageBase64(scenes[1], width, height, baseSeed + 2),
-      fetchImageBase64(scenes[2], width, height, baseSeed + 3),
-      fetchImageBase64(scenes[3], width, height, baseSeed + 4)
-    ]);
+    const framePromises = fetchFramesSafely(scenes, width, height, baseSeed);
 
     const voicePromise = withVoiceover
       ? synthesizeMp3Base64(narrationScript, targetLang, gender, speed, pitch).catch(() => null)
@@ -796,7 +825,8 @@ Return ONLY valid JSON (no markdown backticks):
       narrationScript,
       audioBase64: voiceResult ? voiceResult.audioBase64 : null
     });
-  } catch {
+  } catch (err) {
+    console.error('Generate video error:', err);
     return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
   }
 });
@@ -828,10 +858,10 @@ app.post('/api/viral-reel-pack', async (req, res) => {
       captionText: `${cleanPrompt} — Watch till the end! #viral #trending #hookmasterai`,
       narration: `আজ আমরা জানব ${cleanPrompt} সম্পর্কে এমন একটি গোপন রহস্য যা খুব কম মানুষই জানে!`,
       scenes: [
-        `${cleanPrompt}, ${style}, dramatic hook shot, 8k`,
-        `${cleanPrompt}, ${style}, action mid-shot, cinematic lighting, 8k`,
-        `${cleanPrompt}, ${style}, intense close-up detail, 8k`,
-        `${cleanPrompt}, ${style}, epic climax visual, 8k`
+        `mysterious haunted old house at 2 AM night, ${style}, dramatic hook shot, 8k`,
+        `eerie glowing window inside old mansion at night, ${style}, cinematic lighting, 8k`,
+        `dramatic shadow silhouette in dark hallway, ${style}, intense close-up detail, 8k`,
+        `foggy full moon over ancient mansion climax, ${style}, epic visual, 8k`
       ],
       sceneCaptions: [cleanPrompt, cleanPrompt, cleanPrompt, cleanPrompt],
       title: cleanPrompt
@@ -861,14 +891,16 @@ Return ONLY valid JSON (no markdown backticks):
     if (aspectRatio === '16:9') { width = 1280; height = 720; }
     if (aspectRatio === '1:1') { width = 960; height = 960; }
 
+    const styledScenes = [
+      `${packData.scenes[0] || cleanPrompt}, ${style}`,
+      `${packData.scenes[1] || cleanPrompt}, ${style}`,
+      `${packData.scenes[2] || cleanPrompt}, ${style}`,
+      `${packData.scenes[3] || cleanPrompt}, ${style}`
+    ];
+
     const baseSeed = Math.floor(Math.random() * 900000);
     const [frames, voiceResult] = await Promise.all([
-      Promise.all([
-        fetchImageBase64(`${packData.scenes[0]}, ${style}`, width, height, baseSeed + 1),
-        fetchImageBase64(`${packData.scenes[1]}, ${style}`, width, height, baseSeed + 2),
-        fetchImageBase64(`${packData.scenes[2]}, ${style}`, width, height, baseSeed + 3),
-        fetchImageBase64(`${packData.scenes[3]}, ${style}`, width, height, baseSeed + 4)
-      ]),
+      fetchFramesSafely(styledScenes, width, height, baseSeed),
       synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch(() => null)
     ]);
 
