@@ -511,7 +511,14 @@
       transition: 0.2s;
     }
     .google-auth-btn:hover { background: #f3f4f6; }
-
+    .fb-auth-btn {
+      width: 100%; background: #1877f2; color: #ffffff;
+      border: none; padding: 10px; border-radius: 9px;
+      font-weight: 700; font-size: 0.88rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-top: 8px; transition: 0.2s;
+    }
+    .fb-auth-btn:hover { background: #166fe5; }
     .history-item {
       background: var(--bg-input); border: 1px solid var(--border);
       border-radius: 9px; padding: 10px; margin-bottom: 8px; cursor: pointer;
@@ -664,7 +671,10 @@
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" height="18" alt="Google" />
           Continue with Google
         </button>
-
+        <button type="button" id="fb-login-btn" class="fb-auth-btn" onclick="loginWithFacebook()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+          Continue with Facebook
+        </button>
         <div id="auth-status" class="vip-status"></div>
       </div>
 
@@ -1883,10 +1893,10 @@
     syncUserStatus();
   </script>
 
-  <!-- Firebase Google Sign-In Module -->
+  <!-- Firebase Google & Facebook Sign-In Module -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfDu2Z7zXqbCyp5bW9r6es4UMJIO6p4To",
@@ -1897,22 +1907,26 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
 
-    window.loginWithGoogle = async function () {
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    const facebookProvider = new FacebookAuthProvider();
+    facebookProvider.addScope('email');
+
+    async function handleSocialSignIn(provider, btnId, label) {
       const statusEl = document.getElementById('auth-status');
-      const googleBtn = document.getElementById('google-login-btn');
+      const btn = document.getElementById(btnId);
 
       statusEl.style.color = '#9ca3af';
-      statusEl.textContent = 'Opening Google Sign-In...';
-      if (googleBtn) googleBtn.disabled = true;
+      statusEl.textContent = `Opening ${label} Sign-In...`;
+      if (btn) btn.disabled = true;
 
       try {
         const result = await signInWithPopup(auth, provider);
         const idToken = await result.user.getIdToken();
 
-        const res = await fetch('/api/google-login', {
+        const res = await fetch('/api/social-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ idToken })
@@ -1928,21 +1942,26 @@
           setTimeout(closeAuthModal, 800);
         } else {
           statusEl.style.color = '#f87171';
-          statusEl.textContent = data.error || 'Google login verification failed.';
+          statusEl.textContent = data.error || `${label} login verification failed.`;
         }
       } catch (err) {
         statusEl.style.color = '#f87171';
         if (err && err.code === 'auth/popup-closed-by-user') {
-          statusEl.textContent = 'Google sign-in popup closed.';
+          statusEl.textContent = `${label} sign-in popup closed.`;
+        } else if (err && err.code === 'auth/account-exists-with-different-credential') {
+          statusEl.textContent = 'This email is already registered with another sign-in method.';
         } else if (err && err.code === 'auth/unauthorized-domain') {
           statusEl.textContent = 'Domain not authorized in Firebase Auth settings.';
         } else {
-          statusEl.textContent = err?.message || 'Google Sign-In failed.';
+          statusEl.textContent = err?.message || `${label} Sign-In failed.`;
         }
       } finally {
-        if (googleBtn) googleBtn.disabled = false;
+        if (btn) btn.disabled = false;
       }
-    };
+    }
+
+    window.loginWithGoogle = () => handleSocialSignIn(googleProvider, 'google-login-btn', 'Google');
+    window.loginWithFacebook = () => handleSocialSignIn(facebookProvider, 'fb-login-btn', 'Facebook');
   </script>
 </body>
 </html>
