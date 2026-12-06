@@ -115,6 +115,7 @@
 
     .icon-btn:hover { border-color: var(--accent); color: #fff; }
     .login-header-btn { border-color: var(--blue); color: #93c5fd; font-weight: 600; }
+    .bonus-header-btn { border-color: rgba(168, 85, 247, 0.65); color: #d8b4fe; font-weight: 600; }
     .share-app-btn { border-color: rgba(37, 211, 102, 0.5); color: var(--green); font-weight: 600; }
     #install-btn { display: none; border-color: var(--gold); color: var(--gold); }
 
@@ -162,6 +163,7 @@
     }
 
     .chip:hover { border-color: var(--accent); color: var(--text-main); }
+    .chip.hot-chip { border-color: rgba(251, 191, 36, 0.55); color: var(--gold); font-weight: 600; }
 
     #chat-box {
       flex: 1;
@@ -273,7 +275,7 @@
       flex-wrap: wrap;
     }
 
-    .copy-btn, .share-wa-btn, .listen-btn, .download-btn {
+    .copy-btn, .share-wa-btn, .listen-btn, .download-btn, .thumb-edit-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
@@ -287,6 +289,7 @@
     .listen-btn { border-color: rgba(96, 165, 250, 0.45); color: #93c5fd; }
     .share-wa-btn { border-color: rgba(37, 211, 102, 0.4); color: var(--green); }
     .download-btn { border-color: rgba(251, 191, 36, 0.5); color: var(--gold); font-weight: 600; }
+    .thumb-edit-btn { border-color: rgba(168, 85, 247, 0.55); color: #d8b4fe; font-weight: 600; }
 
     .typing-dots { display: inline-flex; gap: 5px; align-items: center; padding: 4px 0; }
     .typing-dots span {
@@ -430,14 +433,14 @@
 
     /* Modals */
     .modal-overlay {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
       display: none; justify-content: center; align-items: center;
       z-index: 1000; padding: 14px;
     }
 
     .modal-card {
       background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 20px; max-width: 470px;
+      border-radius: 16px; padding: 20px; max-width: 480px;
       width: 100%; position: relative; max-height: 88vh; overflow-y: auto;
     }
 
@@ -518,6 +521,15 @@
     }
     .history-topic { font-weight: 600; font-size: 0.86rem; color: #ff758c; margin-bottom: 3px; }
     .history-meta { font-size: 0.72rem; color: var(--text-muted); }
+
+    .bonus-card {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px; margin-bottom: 12px;
+    }
+    .bonus-stat-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 0.85rem;
+    }
   </style>
 </head>
 <body>
@@ -529,7 +541,7 @@
   </div>
 
   <div class="promo-banner">
-    <span>Unlock All-in-One VIP Studio (Chat, Image, Audio & Video) — Plans start at ₹49/yr!</span>
+    <span>Unlock All-in-One VIP Studio (Talking Reels, Viral Pack, Audio & Image) — Plans start at ₹49/yr!</span>
     <button onclick="openProModal()">View Plans</button>
   </div>
 
@@ -538,6 +550,7 @@
     <div class="header-actions">
       <button id="install-btn" class="icon-btn" onclick="installPWA()">Install</button>
       <button id="auth-btn" class="icon-btn login-header-btn" onclick="openAuthModal()">Login</button>
+      <button id="bonus-btn" class="icon-btn bonus-header-btn" onclick="openBonusModal()">Bonus: 0</button>
       <button class="icon-btn share-app-btn" onclick="shareApp()">Share</button>
       <button class="icon-btn" onclick="openHistory()">History</button>
       <button class="icon-btn" onclick="clearChat()">Clear</button>
@@ -546,20 +559,20 @@
   </header>
 
   <div class="chips-bar">
-    <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image</div>
-    <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">AI Video</div>
-    <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3</div>
+    <div class="chip hot-chip" onclick="useChip('রাত ২টোয় রহস্যময় পুরনো বাড়ির গল্প', 'reelpack')">Full Viral Reel Pack</div>
+    <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">Talking AI Video</div>
+    <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image + Thumb</div>
+    <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3 + .SRT</div>
     <div class="chip" onclick="useChip('Welcome to our official creator studio, subscribe now!', 'dubbing')">AI Dubbing</div>
     <div class="chip" onclick="useChip('হ্যালো! আজ আমরা ভিডিও এডিটিং নিয়ে কথা বলব।', 'talk')">Talk with AI</div>
     <div class="chip" onclick="useChip('Free Fire Headshot Montage', 'generate')">Viral Hooks</div>
-    <div class="chip" onclick="useChip('Write a professional resume for a fresher software developer', 'career')">Resume / CV</div>
   </div>
 
   <div id="chat-box">
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
       <p style="margin-top:5px; color: var(--text-muted);">
-        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>Neural .MP3 Audio & Dubbing</strong> (Speed/Pitch & Male/Female voices, 1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>4-Scene AI Video Generator</strong> (1/day free).
+        All-in-One AI Workspace: <strong>Full Viral Reel Pack</strong> (Hook + Voice + 4-Scene Talking Video), <strong>AI Image & Thumbnail Text Editor</strong> (3/day free), <strong>Neural .MP3 Audio, Speed/Pitch & .SRT Captions</strong> (1/day free), <strong>Talk with AI</strong> (10 turns free), and <strong>Cloud Sync + Daily Streak Bonus</strong>.
       </p>
     </div>
   </div>
@@ -579,9 +592,10 @@
         <div class="filters-row">
           <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
             <option value="chat" selected>Mode: AI Chat</option>
-            <option value="image">Mode: AI Image (HD)</option>
+            <option value="reelpack">Mode: Full Viral Reel Pack</option>
             <option value="video">Mode: AI Video (4-Scene)</option>
-            <option value="tts">Mode: Audio (.MP3)</option>
+            <option value="image">Mode: AI Image + Thumb</option>
+            <option value="tts">Mode: Audio (.MP3 + .SRT)</option>
             <option value="dubbing">Mode: AI Dubbing (.MP3)</option>
             <option value="talk">Mode: Talk with AI</option>
             <option value="file">Mode: PDF / Img Analyzer</option>
@@ -602,9 +616,9 @@
           </select>
 
           <select id="aspect-select" class="filter-select" style="display:none;">
-            <option value="1:1">1:1 Square</option>
+            <option value="9:16">9:16 Reels / Shorts</option>
             <option value="16:9">16:9 YouTube</option>
-            <option value="9:16">9:16 Reels</option>
+            <option value="1:1">1:1 Square</option>
           </select>
 
           <select id="video-style-select" class="filter-select" style="display:none;">
@@ -614,10 +628,15 @@
             <option value="Ultra Realistic">Style: Ultra Realistic</option>
           </select>
 
+          <select id="video-voice-toggle" class="filter-select" style="display:none;">
+            <option value="on" selected>Voiceover: ON</option>
+            <option value="off">Voiceover: Silent</option>
+          </select>
+
           <select id="voice-lang-select" class="filter-select" style="display:none;">
-            <option value="bn">Audio Lang: Bengali (বাংলা)</option>
-            <option value="hi">Audio Lang: Hindi (हिन्दी)</option>
-            <option value="en">Audio Lang: English</option>
+            <option value="bn">Voice Lang: Bengali (বাংলা)</option>
+            <option value="hi">Voice Lang: Hindi (हिन्दी)</option>
+            <option value="en">Voice Lang: English</option>
           </select>
 
           <select id="voice-gender-select" class="filter-select" style="display:none;">
@@ -626,18 +645,18 @@
           </select>
 
           <select id="voice-speed-select" class="filter-select" style="display:none;">
-            <option value="1.0" selected>Speed: 1.0x (Normal)</option>
-            <option value="0.75">Speed: 0.75x (Slow)</option>
-            <option value="0.9">Speed: 0.9x (Calm)</option>
-            <option value="1.15">Speed: 1.15x (Crisp)</option>
-            <option value="1.25">Speed: 1.25x (Fast)</option>
-            <option value="1.4">Speed: 1.4x (Ultra Fast)</option>
+            <option value="1.0" selected>Speed: 1.0x</option>
+            <option value="0.75">Speed: 0.75x</option>
+            <option value="0.9">Speed: 0.9x</option>
+            <option value="1.15">Speed: 1.15x</option>
+            <option value="1.25">Speed: 1.25x</option>
+            <option value="1.4">Speed: 1.4x</option>
           </select>
 
           <select id="voice-pitch-select" class="filter-select" style="display:none;">
             <option value="default" selected>Pitch: Normal</option>
-            <option value="deep">Pitch: Deep / Low</option>
-            <option value="bright">Pitch: Bright / High</option>
+            <option value="deep">Pitch: Deep</option>
+            <option value="bright">Pitch: Bright</option>
           </select>
 
           <select id="platform-select" class="filter-select" style="display:none;">
@@ -669,7 +688,7 @@
       <button class="modal-close" onclick="closeAuthModal()">&times;</button>
       <div id="auth-logged-out-view">
         <div class="modal-title" style="color: #93c5fd;">Creator Account</div>
-        <p class="modal-desc">Login or create an account to save your VIP Pass permanently across devices.</p>
+        <p class="modal-desc">Login or create an account to save your VIP Pass, Cloud History & Bonus Credits permanently.</p>
         <div class="auth-tabs">
           <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
           <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
@@ -698,6 +717,75 @@
     </div>
   </div>
 
+  <!-- Daily Streak & Referral Bonus Modal -->
+  <div id="bonus-modal" class="modal-overlay">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeBonusModal()">&times;</button>
+      <div class="modal-title" style="color: #d8b4fe;">Daily Streak & Referral Rewards</div>
+      <p class="modal-desc">Earn free extra credits every day! Each Bonus Credit unlocks 1 extra AI Image, .MP3 Audio, or Talking Video when your daily free quota runs out.</p>
+
+      <div class="bonus-card">
+        <div class="bonus-stat-row">
+          <span>Available Bonus Credits:</span>
+          <strong id="modal-bonus-count" style="color: var(--gold); font-size: 1rem;">0</strong>
+        </div>
+        <div class="bonus-stat-row">
+          <span>Current Check-In Streak:</span>
+          <strong id="modal-streak-count" style="color: #34d399;">0 Days</strong>
+        </div>
+        <button class="primary-auth-btn" style="background: linear-gradient(90deg, #8b5cf6, #ec4899); margin-top: 6px;" onclick="claimDailyBonus()">
+          Claim Today's +2 Free Credits
+        </button>
+      </div>
+
+      <div class="bonus-card">
+        <div style="font-weight:700; font-size:0.88rem; color:#fff; margin-bottom:4px;">Invite Friends (+3 Bonus Credits per Signup)</div>
+        <p style="font-size:0.76rem; color:var(--text-muted); margin-bottom:8px;">Share your unique creator invite link on WhatsApp or Instagram:</p>
+        <div class="vip-input-group">
+          <input type="text" id="referral-link-input" readonly style="text-transform:none; font-size:0.78rem;" />
+          <button class="unlock-btn" onclick="copyReferralLink()">Copy</button>
+        </div>
+      </div>
+
+      <div id="bonus-status" class="vip-status"></div>
+    </div>
+  </div>
+
+  <!-- Thumbnail Text Overlay Editor Modal -->
+  <div id="thumb-modal" class="modal-overlay">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeThumbEditor()">&times;</button>
+      <div class="modal-title" style="color: #d8b4fe;">AI Thumbnail & Poster Text Studio</div>
+      <p class="modal-desc">Add bold viral YouTube/Reels headline text directly onto your generated image.</p>
+
+      <div class="generated-img-wrap" style="margin: 0 auto 10px; max-width: 100%;">
+        <canvas id="thumb-canvas" style="width:100%; display:block;"></canvas>
+      </div>
+
+      <div class="form-group">
+        <input type="text" id="thumb-text-input" placeholder="e.g. SECRET REVEALED! 100% REAL" oninput="renderThumbnailPreview()" />
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <select id="thumb-color-select" class="filter-select" style="flex:1;" onchange="renderThumbnailPreview()">
+          <option value="#facc15" selected>Text: Viral Yellow</option>
+          <option value="#ffffff">Text: Pure White</option>
+          <option value="#ff2e63">Text: Neon Pink/Red</option>
+          <option value="#38bdf8">Text: Electric Cyan</option>
+        </select>
+        <select id="thumb-pos-select" class="filter-select" style="flex:1;" onchange="renderThumbnailPreview()">
+          <option value="bottom" selected>Position: Bottom</option>
+          <option value="top">Position: Top</option>
+          <option value="center">Position: Center</option>
+        </select>
+      </div>
+
+      <button class="primary-auth-btn" style="background: var(--gold); color:#000;" onclick="downloadEditedThumbnail()">
+        Download Viral Thumbnail (.PNG)
+      </button>
+    </div>
+  </div>
+
   <!-- 5-Tier Pro Pass Modal -->
   <div id="pro-modal" class="modal-overlay">
     <div class="modal-card">
@@ -717,7 +805,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>2. Image Pro Pass — ₹79 / Year</h4>
-            <p>Unlimited HD AI Images + 100% Watermark-Free (Free: 3/day with bottom-right logo)</p>
+            <p>Unlimited HD AI Images + Thumbnail Studio + 100% Watermark-Free (Free: 3/day)</p>
           </div>
           <button id="buy-image" class="plan-buy-btn" onclick="startDirectPayment('image')">Buy ₹79</button>
         </div>
@@ -725,7 +813,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
-            <p>Unlimited Neural .MP3 TTS, Multi-Language Dubbing (Male/Female, Speed & Pitch) & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
+            <p>Unlimited Neural .MP3 TTS, .SRT Subtitles, Speed/Pitch & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
           </div>
           <button id="buy-audio" class="plan-buy-btn" onclick="startDirectPayment('audio')">Buy ₹139</button>
         </div>
@@ -733,7 +821,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>4. Video Generation — ₹199 / Year</h4>
-            <p>Unlimited 4-Scene AI Video Generation + 100% Watermark-Free Export (Free: 1/day with watermark)</p>
+            <p>Unlimited 4-Scene Talking AI Videos + 100% Watermark-Free Export (Free: 1/day)</p>
           </div>
           <button id="buy-video" class="plan-buy-btn" onclick="startDirectPayment('video')">Buy ₹199</button>
         </div>
@@ -741,7 +829,7 @@
         <div class="plan-card bundle">
           <div class="plan-info">
             <h4>5. All-in-One VIP Bundle — ₹399 / Year</h4>
-            <p>Full Unlimited Access (Chat + Image + Audio/Dubbing + Video + 100% Watermark-Free)</p>
+            <p>Full Unlimited Access (Full Viral Reel Packs + Chat + Image + Audio + Video + Watermark-Free)</p>
           </div>
           <button id="buy-all" class="plan-buy-btn" onclick="startDirectPayment('all')">Buy ₹399</button>
         </div>
@@ -762,14 +850,19 @@
   <div id="history-modal" class="modal-overlay">
     <div class="modal-card">
       <button class="modal-close" onclick="closeHistory()">&times;</button>
-      <div class="modal-title" style="color: var(--text-main);">Saved History</div>
-      <p class="modal-desc">Click any previous item to view its output again.</p>
+      <div class="modal-title" style="color: var(--text-main);">Cloud & Saved History</div>
+      <p class="modal-desc">Click any previous item to view its output again (synced across devices when logged in).</p>
       <div id="history-list"></div>
     </div>
   </div>
 
   <script>
     const LIMITS = { chat: 20, image: 3, audio: 1, talk: 10, video: 1 };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('ref')) {
+      localStorage.setItem('hookmaster_ref_code', urlParams.get('ref').trim().toUpperCase());
+    }
 
     let currentUser = JSON.parse(localStorage.getItem('hookmaster_user') || 'null');
     let userPlans = currentUser ? JSON.parse(localStorage.getItem('hookmaster_plans') || '[]') : [];
@@ -783,6 +876,7 @@
     let deferredPrompt = null;
     let attachedFile = null;
     let talkSessionActive = false;
+    let activeThumbBaseImg = null;
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -810,6 +904,10 @@
       return Boolean(currentUser) && ['chat', 'image', 'audio', 'video'].every(p => userPlans.includes(p));
     }
 
+    function getBonusCredits() {
+      return currentUser ? Number(currentUser.bonusCredits || 0) : 0;
+    }
+
     function getTodayString() { return new Date().toISOString().split('T')[0]; }
 
     function getUsage() {
@@ -834,10 +932,48 @@
     function canUseBucket(bucket) {
       if (bucket === 'talk') {
         if (hasPlan('audio')) return true;
-        return (getUsage().talk || 0) < LIMITS.talk;
+        return (getUsage().talk || 0) < LIMITS.talk || getBonusCredits() > 0;
       }
       if (hasPlan(bucket)) return true;
-      return (getUsage()[bucket] || 0) < LIMITS[bucket];
+      return (getUsage()[bucket] || 0) < LIMITS[bucket] || getBonusCredits() > 0;
+    }
+
+    async function consumeQuotaOrBonus(bucket) {
+      if (hasPlan(bucket === 'talk' ? 'audio' : bucket)) return;
+      const usage = getUsage();
+      const limit = LIMITS[bucket];
+      if ((usage[bucket] || 0) < limit) {
+        incrementUsage(bucket);
+      } else if (getBonusCredits() > 0 && currentUser?.email) {
+        try {
+          const res = await fetch('/api/use-bonus', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: currentUser.email })
+          });
+          const data = await res.json();
+          if (res.ok && data.user) {
+            currentUser = data.user;
+            localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+            updateBonusUI();
+          }
+        } catch {}
+      }
+    }
+
+    function updateBonusUI() {
+      const bonusBtn = document.getElementById('bonus-btn');
+      const credits = getBonusCredits();
+      bonusBtn.textContent = `Bonus: ${credits}`;
+      const modalCount = document.getElementById('modal-bonus-count');
+      const modalStreak = document.getElementById('modal-streak-count');
+      const refInput = document.getElementById('referral-link-input');
+      if (modalCount) modalCount.textContent = `${credits} Credits`;
+      if (modalStreak) modalStreak.textContent = `${currentUser?.streakDays || 0} Days`;
+      if (refInput) {
+        const code = currentUser?.referralCode || 'GUEST';
+        refInput.value = `${window.location.origin}/?ref=${code}`;
+      }
     }
 
     function updateCreditUI() {
@@ -845,9 +981,7 @@
       const mode = document.getElementById('mode-select').value;
       const usage = getUsage();
 
-      if (!currentUser) {
-        badge.classList.remove('pro-active');
-      }
+      if (!currentUser) badge.classList.remove('pro-active');
 
       if (isFullVip()) {
         badge.textContent = 'ALL-IN-ONE VIP';
@@ -864,7 +998,7 @@
       } else if (mode === 'talk') {
         badge.textContent = hasPlan('audio') ? 'TALK PRO' : `Talk: ${Math.max(0, LIMITS.talk - usage.talk)}/${LIMITS.talk}`;
         badge.classList.toggle('pro-active', hasPlan('audio'));
-      } else if (mode === 'video') {
+      } else if (mode === 'video' || mode === 'reelpack') {
         badge.textContent = hasPlan('video') ? 'VIDEO PRO' : `Vid: ${Math.max(0, LIMITS.video - usage.video)}/${LIMITS.video}`;
         badge.classList.toggle('pro-active', hasPlan('video'));
       } else {
@@ -874,14 +1008,7 @@
     }
 
     function refreshPlanButtons() {
-      const priceLabels = {
-        chat: 'Buy ₹49',
-        image: 'Buy ₹79',
-        audio: 'Buy ₹139',
-        video: 'Buy ₹199',
-        all: 'Buy ₹399'
-      };
-
+      const priceLabels = { chat: 'Buy ₹49', image: 'Buy ₹79', audio: 'Buy ₹139', video: 'Buy ₹199', all: 'Buy ₹399' };
       const map = { chat: 'buy-chat', image: 'buy-image', audio: 'buy-audio', video: 'buy-video' };
       Object.entries(map).forEach(([plan, id]) => {
         const el = document.getElementById(id);
@@ -914,21 +1041,173 @@
         localStorage.removeItem('hookmaster_pro');
         updateCreditUI();
         refreshPlanButtons();
+        updateBonusUI();
         return;
       }
 
       userPlans = Array.from(new Set(newPlansList || []));
       localStorage.setItem('hookmaster_plans', JSON.stringify(userPlans));
-      if (isFullVip()) {
-        localStorage.setItem('hookmaster_pro', 'true');
-      } else {
-        localStorage.removeItem('hookmaster_pro');
-      }
+      if (isFullVip()) localStorage.setItem('hookmaster_pro', 'true');
+      else localStorage.removeItem('hookmaster_pro');
+
       currentUser.plans = userPlans;
       currentUser.isPro = isFullVip();
       localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+      if (Array.isArray(currentUser.history) && currentUser.history.length > 0) {
+        localStorage.setItem('hookmaster_history', JSON.stringify(currentUser.history));
+      }
       updateCreditUI();
       refreshPlanButtons();
+      updateBonusUI();
+    }
+
+    // Daily Bonus & Referral Modal Actions
+    function openBonusModal() {
+      document.getElementById('bonus-status').textContent = '';
+      updateBonusUI();
+      document.getElementById('bonus-modal').style.display = 'flex';
+    }
+    function closeBonusModal() { document.getElementById('bonus-modal').style.display = 'none'; }
+
+    async function claimDailyBonus() {
+      const statusEl = document.getElementById('bonus-status');
+      if (!currentUser || !currentUser.email) {
+        closeBonusModal();
+        openAuthModal();
+        document.getElementById('auth-status').style.color = '#fbbf24';
+        document.getElementById('auth-status').textContent = 'Login first to claim daily streak bonus credits!';
+        return;
+      }
+
+      statusEl.style.color = '#9ca3af';
+      statusEl.textContent = 'Checking daily streak...';
+      try {
+        const res = await fetch('/api/daily-checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: currentUser.email })
+        });
+        const data = await res.json();
+        if (res.ok && data.user) {
+          currentUser = data.user;
+          localStorage.setItem('hookmaster_user', JSON.stringify(currentUser));
+          updateBonusUI();
+          statusEl.style.color = data.alreadyClaimed ? '#fbbf24' : '#34d399';
+          statusEl.textContent = data.message;
+        } else {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = data.error || 'Could not claim bonus.';
+        }
+      } catch {
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Network error.';
+      }
+    }
+
+    function copyReferralLink() {
+      const input = document.getElementById('referral-link-input');
+      navigator.clipboard.writeText(input.value);
+      const statusEl = document.getElementById('bonus-status');
+      statusEl.style.color = '#34d399';
+      statusEl.textContent = 'Invite link copied! Share it to earn +3 Bonus Credits per signup.';
+    }
+
+    // Thumbnail Text Overlay Studio Functions
+    async function openThumbEditor(imageUrl) {
+      activeThumbBaseImg = await loadImageElement(imageUrl);
+      document.getElementById('thumb-text-input').value = 'VIRAL SECRET!';
+      document.getElementById('thumb-modal').style.display = 'flex';
+      renderThumbnailPreview();
+    }
+    function closeThumbEditor() { document.getElementById('thumb-modal').style.display = 'none'; }
+
+    function renderThumbnailPreview() {
+      if (!activeThumbBaseImg) return;
+      const canvas = document.getElementById('thumb-canvas');
+      canvas.width = activeThumbBaseImg.width;
+      canvas.height = activeThumbBaseImg.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(activeThumbBaseImg, 0, 0);
+
+      const text = document.getElementById('thumb-text-input').value.trim();
+      if (!text) return;
+
+      const color = document.getElementById('thumb-color-select').value;
+      const pos = document.getElementById('thumb-pos-select').value;
+
+      const fontSize = Math.round(canvas.width * 0.085);
+      ctx.font = `900 ${fontSize}px Impact, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.round(fontSize * 0.16);
+      ctx.strokeStyle = '#000000';
+      ctx.fillStyle = color;
+
+      let y = canvas.height * 0.88;
+      if (pos === 'top') y = canvas.height * 0.16;
+      else if (pos === 'center') y = canvas.height * 0.54;
+
+      const words = text.split(' ');
+      const lines = [];
+      let currentLine = '';
+      words.forEach((w) => {
+        const test = currentLine ? `${currentLine} ${w}` : w;
+        if (ctx.measureText(test).width > canvas.width * 0.88 && currentLine) {
+          lines.push(currentLine);
+          currentLine = w;
+        } else {
+          currentLine = test;
+        }
+      });
+      if (currentLine) lines.push(currentLine);
+
+      lines.slice(0, 3).forEach((line, idx) => {
+        const lineY = y + idx * (fontSize * 1.12) - ((lines.length - 1) * fontSize * 0.5);
+        ctx.strokeText(line, canvas.width * 0.5, lineY);
+        ctx.fillText(line, canvas.width * 0.5, lineY);
+      });
+    }
+
+    function downloadEditedThumbnail() {
+      const canvas = document.getElementById('thumb-canvas');
+      const link = document.createElement('a');
+      link.download = `HookMaster_Thumbnail_${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // Auto-Captions (.SRT Generator)
+    function generateSrtContent(scriptText, totalSeconds = 8) {
+      const sentences = String(scriptText || '')
+        .split(/(?<=[।.!?])\s+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const chunks = sentences.length > 0 ? sentences : [String(scriptText || '').trim()];
+      const step = Math.max(2, totalSeconds / chunks.length);
+
+      const fmt = (sec) => {
+        const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+        const s = String(Math.floor(sec % 60)).padStart(2, '0');
+        const ms = String(Math.round((sec % 1) * 1000)).padStart(3, '0');
+        return `${h}:${m}:${s},${ms}`;
+      };
+
+      return chunks.map((line, i) => {
+        const start = i * step;
+        const end = (i + 1) * step;
+        return `${i + 1}\n${fmt(start)} --> ${fmt(end)}\n${line}\n`;
+      }).join('\n');
+    }
+
+    function downloadSrtFile(scriptText) {
+      const srtText = generateSrtContent(scriptText, 10);
+      const blob = new Blob([srtText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `HookMaster_Captions_${Date.now()}.srt`;
+      a.click();
     }
 
     async function startDirectPayment(planId) {
@@ -967,10 +1246,7 @@
           name: 'HookMaster AI Studio',
           description: orderData.planName,
           order_id: orderData.order_id,
-          prefill: {
-            name: currentUser.name || '',
-            email: currentUser.email || ''
-          },
+          prefill: { name: currentUser.name || '', email: currentUser.email || '' },
           theme: { color: '#ff2e63' },
           handler: async function (response) {
             statusEl.style.color = '#fbbf24';
@@ -1055,7 +1331,8 @@
         const activeList = userPlans.length ? userPlans.map(p => p.toUpperCase()).join(', ') : 'Free Tier';
         document.getElementById('logged-in-details').innerHTML = `
           Logged in as <strong>${currentUser.name}</strong> (${currentUser.email})<br><br>
-          Active Passes: <strong style="color: #fbbf24;">${isFullVip() ? 'ALL-IN-ONE VIP BUNDLE' : activeList}</strong>
+          Active Passes: <strong style="color: #fbbf24;">${isFullVip() ? 'ALL-IN-ONE VIP BUNDLE' : activeList}</strong><br>
+          Bonus Credits: <strong style="color: #d8b4fe;">${getBonusCredits()}</strong>
         `;
       } else {
         loggedOutView.style.display = 'block';
@@ -1079,6 +1356,7 @@
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value.trim();
       const statusEl = document.getElementById('auth-status');
+      const refCode = localStorage.getItem('hookmaster_ref_code') || '';
 
       if (!email || !password || (authMode === 'register' && !name)) {
         statusEl.style.color = '#f87171';
@@ -1094,7 +1372,7 @@
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password })
+          body: JSON.stringify({ name, email, password, refCode })
         });
         const data = await res.json();
 
@@ -1127,13 +1405,16 @@
       updateAuthUI();
       updateCreditUI();
       refreshPlanButtons();
+      updateBonusUI();
       closeAuthModal();
     }
 
     function shareApp() {
-      const shareText = "Check out HookMaster AI Studio! AI Chat, HD Image Generator, Neural .MP3 Audio & Dubbing, Talk with AI & AI Video Generator: " + window.location.origin;
+      const refCode = currentUser?.referralCode ? `?ref=${currentUser.referralCode}` : '';
+      const shareUrl = `${window.location.origin}/${refCode}`;
+      const shareText = "Check out HookMaster AI Studio! Talking AI Videos, Viral Reel Packs, HD Images & .MP3 Dubbing: " + shareUrl;
       if (navigator.share) {
-        navigator.share({ title: 'HookMaster AI', text: shareText, url: window.location.origin }).catch(() => {});
+        navigator.share({ title: 'HookMaster AI', text: shareText, url: shareUrl }).catch(() => {});
       } else {
         window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
       }
@@ -1146,6 +1427,7 @@
       const platformSelect = document.getElementById('platform-select');
       const aspectSelect = document.getElementById('aspect-select');
       const videoStyleSelect = document.getElementById('video-style-select');
+      const videoVoiceToggle = document.getElementById('video-voice-toggle');
       const voiceLangSelect = document.getElementById('voice-lang-select');
       const voiceGenderSelect = document.getElementById('voice-gender-select');
       const voiceSpeedSelect = document.getElementById('voice-speed-select');
@@ -1154,6 +1436,7 @@
       platformSelect.style.display = 'none';
       aspectSelect.style.display = 'none';
       videoStyleSelect.style.display = 'none';
+      videoVoiceToggle.style.display = 'none';
       voiceLangSelect.style.display = 'none';
       voiceGenderSelect.style.display = 'none';
       voiceSpeedSelect.style.display = 'none';
@@ -1163,13 +1446,23 @@
         input.placeholder = 'Describe the HD image you want to generate...';
         sendBtn.textContent = 'Create Img';
         aspectSelect.style.display = 'inline-block';
+      } else if (mode === 'reelpack') {
+        input.placeholder = 'Enter 1 topic to get Hook + Voice + 4-Scene Talking Reel...';
+        sendBtn.textContent = 'Build Pack';
+        aspectSelect.style.display = 'inline-block';
+        videoStyleSelect.style.display = 'inline-block';
+        voiceLangSelect.style.display = 'inline-block';
+        voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'video') {
-        input.placeholder = 'Describe your 4-scene cinematic video story...';
+        input.placeholder = 'Describe your 4-scene talking AI video story...';
         sendBtn.textContent = 'Make Video';
         aspectSelect.style.display = 'inline-block';
         videoStyleSelect.style.display = 'inline-block';
+        videoVoiceToggle.style.display = 'inline-block';
+        voiceLangSelect.style.display = 'inline-block';
+        voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'tts') {
-        input.placeholder = 'Enter text/script to convert into clear .MP3 audio...';
+        input.placeholder = 'Enter text/script to convert into .MP3 + .SRT captions...';
         sendBtn.textContent = 'Make .MP3';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
@@ -1267,7 +1560,8 @@
       }
     }
 
-    async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark, sceneCaptions = []) {
+    // 4-Scene Video Renderer with Optional Merged Neural Voiceover Audio
+    async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark, sceneCaptions = [], audioBase64 = null) {
       const images = await Promise.all(frameUrls.map(loadImageElement));
       let logoImg = null;
       if (addWatermark) {
@@ -1279,23 +1573,47 @@
       canvas.height = images[0].height;
       const ctx = canvas.getContext('2d');
 
-      const stream = canvas.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
+      const combinedStream = canvas.captureStream(30);
+      let audioCtx = null;
+      let audioSource = null;
+      let totalDuration = 8000;
+
+      if (audioBase64) {
+        try {
+          const audioResp = await fetch(audioBase64);
+          const arrayBuf = await audioResp.arrayBuffer();
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const decodedBuffer = await audioCtx.decodeAudioData(arrayBuf);
+          totalDuration = Math.min(18000, Math.max(7000, Math.round(decodedBuffer.duration * 1000) + 400));
+
+          const dest = audioCtx.createMediaStreamDestination();
+          audioSource = audioCtx.createBufferSource();
+          audioSource.buffer = decodedBuffer;
+          audioSource.connect(dest);
+          dest.stream.getAudioTracks().forEach(track => combinedStream.addTrack(track));
+        } catch (e) {
+          console.warn('Audio muxing fallback to silent video:', e);
+        }
+      }
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
         : 'video/webm';
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3500000 });
+      const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3500000 });
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
 
       const donePromise = new Promise((resolve) => {
         recorder.onstop = () => {
+          if (audioCtx) audioCtx.close().catch(() => {});
           const blob = new Blob(chunks, { type: 'video/webm' });
           resolve(URL.createObjectURL(blob));
         };
       });
 
       recorder.start();
-      const totalDuration = 8000;
+      if (audioSource) audioSource.start(0);
+
       const sceneDuration = totalDuration / images.length;
       const startTime = performance.now();
 
@@ -1549,6 +1867,13 @@
 
           const actionBar = document.createElement('div');
           actionBar.className = 'action-bar';
+
+          const thumbBtn = document.createElement('button');
+          thumbBtn.className = 'thumb-edit-btn';
+          thumbBtn.textContent = 'Add Thumbnail Text';
+          thumbBtn.onclick = () => openThumbEditor(extraMedia.imageUrl);
+          actionBar.appendChild(thumbBtn);
+
           const dlBtn = document.createElement('a');
           dlBtn.className = 'download-btn';
           dlBtn.href = extraMedia.imageUrl;
@@ -1566,7 +1891,6 @@
           vid.controls = true;
           vid.autoplay = true;
           vid.loop = true;
-          vid.muted = true;
           vid.playsInline = true;
           wrap.appendChild(vid);
           msgDiv.appendChild(wrap);
@@ -1592,6 +1916,15 @@
 
           const actionBar = document.createElement('div');
           actionBar.className = 'action-bar';
+
+          if (extraMedia.srtScript) {
+            const srtBtn = document.createElement('button');
+            srtBtn.className = 'thumb-edit-btn';
+            srtBtn.textContent = 'Download .SRT Captions';
+            srtBtn.onclick = () => downloadSrtFile(extraMedia.srtScript);
+            actionBar.appendChild(srtBtn);
+          }
+
           const dlMp3 = document.createElement('a');
           dlMp3.className = 'download-btn';
           dlMp3.href = extraMedia.audioUrl;
@@ -1652,14 +1985,25 @@
       if (loader) loader.remove();
     }
 
-    function saveToHistory(topic, language, platform, mode, reply) {
-      const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
-      history.unshift({
+    async function saveToHistory(topic, language, platform, mode, reply) {
+      const item = {
         topic, language, platform, mode, reply,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      });
-      if (history.length > 20) history.pop();
+      };
+      const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
+      history.unshift(item);
+      if (history.length > 30) history.pop();
       localStorage.setItem('hookmaster_history', JSON.stringify(history));
+
+      if (currentUser && currentUser.email) {
+        try {
+          await fetch('/api/save-history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: currentUser.email, item })
+          });
+        } catch {}
+      }
     }
 
     async function generateContent(fromContinuousTalk = false) {
@@ -1670,6 +2014,7 @@
       const mode = document.getElementById('mode-select').value;
       const aspectRatio = document.getElementById('aspect-select').value;
       const videoStyle = document.getElementById('video-style-select').value;
+      const withVoiceover = document.getElementById('video-voice-toggle').value === 'on';
       const targetLang = document.getElementById('voice-lang-select').value;
       const gender = document.getElementById('voice-gender-select').value;
       const speed = document.getElementById('voice-speed-select').value;
@@ -1682,15 +2027,15 @@
       if (mode === 'image') bucket = 'image';
       else if (mode === 'tts' || mode === 'dubbing') bucket = 'audio';
       else if (mode === 'talk') bucket = 'talk';
-      else if (mode === 'video') bucket = 'video';
+      else if (mode === 'video' || mode === 'reelpack') bucket = 'video';
 
       if (!canUseBucket(bucket)) {
         const msgs = {
-          chat: 'Daily 20 free chats used! Upgrade Chat Pro Pass (₹49/yr) or All-in-One Bundle (₹399/yr).',
-          image: 'Daily 3 free images used! Upgrade Image Pro Pass (₹79/yr) for unlimited watermark-free HD images.',
-          audio: 'Daily 1 free .MP3 audio used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited .MP3 & Dubbing.',
-          talk: 'Daily 10 free continuous voice turns used! Upgrade Audio & Dubbing Pass (₹139/yr) for unlimited Talk with AI.',
-          video: 'Daily 1 free AI Video used! Upgrade Video Generation Pass (₹199/yr) for unlimited watermark-free AI videos.'
+          chat: 'Daily 20 free chats used! Claim Daily Bonus Credits or upgrade Chat Pro Pass (₹49/yr).',
+          image: 'Daily 3 free images used! Claim Daily Bonus Credits or upgrade Image Pro Pass (₹79/yr).',
+          audio: 'Daily 1 free .MP3 audio used! Claim Daily Bonus Credits or upgrade Audio Pass (₹139/yr).',
+          talk: 'Daily 10 free voice turns used! Claim Daily Bonus Credits or upgrade Audio Pass (₹139/yr).',
+          video: 'Daily 1 free AI Video used! Claim Daily Bonus Credits or upgrade Video Pass (₹199/yr).'
         };
         openProModal(msgs[bucket]);
         return;
@@ -1700,7 +2045,11 @@
       appendMessage(displayPrompt, true);
       input.value = '';
       sendBtn.disabled = true;
-      showTypingLoader(mode === 'video' ? 'Rendering 4 cinematic AI scenes & compiling 8s video (takes ~12s)...' : '');
+
+      let loaderMsg = '';
+      if (mode === 'reelpack') loaderMsg = 'Building Full Viral Reel Pack (Hook + Script + Voiceover + 4-Scene Video)...';
+      else if (mode === 'video') loaderMsg = 'Rendering 4 cinematic AI scenes & merging voiceover audio (~14s)...';
+      showTypingLoader(loaderMsg);
 
       try {
         if (mode === 'image') {
@@ -1718,7 +2067,7 @@
               ? await applyBottomRightWatermark(data.imageBase64)
               : data.imageBase64;
 
-            if (!hasPlan('image')) incrementUsage('image');
+            await consumeQuotaOrBonus('image');
             appendMessage(
               `**Master Prompt:** ${data.enhancedPrompt}`,
               false,
@@ -1735,11 +2084,11 @@
           return;
         }
 
-        if (mode === 'video') {
-          const res = await fetch('/api/generate-video', {
+        if (mode === 'reelpack') {
+          const res = await fetch('/api/viral-reel-pack', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle })
+            body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, targetLang, gender, speed, pitch })
           });
           const data = await res.json();
 
@@ -1749,15 +2098,56 @@
               data.frames,
               data.caption,
               isWatermarked,
-              data.sceneCaptions || []
+              data.sceneCaptions || [],
+              data.audioBase64 || null
             );
             removeTypingLoader();
 
-            if (!hasPlan('video')) incrementUsage('video');
+            await consumeQuotaOrBonus('video');
             appendMessage(
-              `### AI Generated 4-Scene Video (${videoStyle})\n**Title:** ${data.caption}`,
+              data.markdownSummary,
               false,
-              '',
+              data.markdownSummary,
+              {
+                videoUrl,
+                audioUrl: data.audioBase64,
+                srtScript: data.narrationScript,
+                isWatermarked,
+                watermarkBadge: isWatermarked ? 'Free Preview (Watermark Applied) — Upgrade All-in-One VIP ₹399/yr to remove' : null
+              }
+            );
+            saveToHistory(displayPrompt, language, 'REEL PACK', mode, data.markdownSummary);
+          } else {
+            removeTypingLoader();
+            appendMessage(`Error: ${data.error || 'Viral Reel Pack generation failed.'}`, false);
+          }
+          return;
+        }
+
+        if (mode === 'video') {
+          const res = await fetch('/api/generate-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, withVoiceover, targetLang, gender, speed, pitch })
+          });
+          const data = await res.json();
+
+          if (res.ok && data.frames && data.frames.length > 0) {
+            const isWatermarked = !hasPlan('video');
+            const videoUrl = await renderCinematicVideoFromFrames(
+              data.frames,
+              data.caption,
+              isWatermarked,
+              data.sceneCaptions || [],
+              data.audioBase64 || null
+            );
+            removeTypingLoader();
+
+            await consumeQuotaOrBonus('video');
+            appendMessage(
+              `### AI Generated 4-Scene ${withVoiceover ? 'Talking ' : ''}Video (${videoStyle})\n**Narration:** ${data.narrationScript || data.caption}`,
+              false,
+              data.narrationScript || data.caption,
               {
                 videoUrl,
                 isWatermarked,
@@ -1781,14 +2171,14 @@
           removeTypingLoader();
 
           if (res.ok && data.audioBase64) {
-            if (!hasPlan('audio')) incrementUsage('audio');
+            await consumeQuotaOrBonus('audio');
             const genderLabel = gender === 'male' ? 'Male Neural Voice' : 'Female Neural Voice';
             const pitchLabel = pitch === 'default' ? 'Normal Pitch' : (pitch === 'deep' ? 'Deep Pitch' : 'Bright Pitch');
             appendMessage(
               `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated .MP3 Audio'} (${genderLabel} • ${speed}x • ${pitchLabel})\n${data.scriptUsed}`,
               false,
               data.scriptUsed,
-              { audioUrl: data.audioBase64 }
+              { audioUrl: data.audioBase64, srtScript: data.scriptUsed }
             );
           } else {
             appendMessage(`Error: ${data.error || 'Audio generation failed.'}`, false);
@@ -1814,9 +2204,7 @@
         clearAttachedFile();
 
         if (res.ok && data.reply) {
-          if (bucket === 'talk' && !hasPlan('audio')) incrementUsage('talk');
-          else if (bucket === 'chat' && !hasPlan('chat')) incrementUsage('chat');
-
+          await consumeQuotaOrBonus(bucket);
           appendMessage(data.reply, false, data.reply);
           saveToHistory(displayPrompt, language, mode.toUpperCase(), mode, data.reply);
 
@@ -1840,7 +2228,7 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('chat-box').innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next HD image, 4-scene AI video, .MP3 voiceover, or question.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next Full Viral Reel Pack, Talking AI Video, HD Thumbnail, or .MP3 voiceover.</p>
         </div>
       `;
     }
@@ -1903,7 +2291,10 @@
 
     function openHistory() {
       const listEl = document.getElementById('history-list');
-      const history = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
+      const cloudHist = Array.isArray(currentUser?.history) ? currentUser.history : [];
+      const localHist = JSON.parse(localStorage.getItem('hookmaster_history') || '[]');
+      const history = cloudHist.length > 0 ? cloudHist : localHist;
+
       if (history.length === 0) {
         listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No saved history yet.</p>';
       } else {
@@ -1931,6 +2322,7 @@
     updatePlaceholder();
     updateAuthUI();
     updateCreditUI();
+    updateBonusUI();
     syncUserStatus();
   </script>
 
@@ -1955,6 +2347,7 @@
     window.loginWithGoogle = async function () {
       const statusEl = document.getElementById('auth-status');
       const btn = document.getElementById('google-login-btn');
+      const refCode = localStorage.getItem('hookmaster_ref_code') || '';
 
       statusEl.style.color = '#9ca3af';
       statusEl.textContent = 'Opening Google Sign-In...';
@@ -1967,7 +2360,7 @@
         const res = await fetch('/api/social-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken })
+          body: JSON.stringify({ idToken, refCode })
         });
         const data = await res.json();
 

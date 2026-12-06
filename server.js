@@ -102,6 +102,12 @@ function sanitizeUserRecord(user, fallbackEmail = '') {
     authProvider: String(user?.authProvider || 'email'),
     isPro: plans.length === 4 || Boolean(user?.isPro),
     plans,
+    bonusCredits: Number(user?.bonusCredits || 0),
+    streakDays: Number(user?.streakDays || 0),
+    lastCheckInDate: String(user?.lastCheckInDate || ''),
+    referralCode: String(user?.referralCode || emailToKey(cleanEmail).slice(0, 8).toUpperCase()),
+    referredBy: String(user?.referredBy || ''),
+    history: Array.isArray(user?.history) ? user.history.slice(0, 30) : [],
     payments: Array.isArray(user?.payments) ? user.payments : [],
     createdAt: user?.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -137,27 +143,18 @@ async function getUser(email, { forceFirebase = false } = {}) {
   }
 
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
-      cache: 'no-store'
-    });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      console.error(`Firebase read failed (${res.status}) for ${cleanEmail}: ${errText}`);
-      return forceFirebase ? null : (memoryUsers[userId] || null);
-    }
-
+    const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, { cache: 'no-store' });
+    if (!res.ok) return forceFirebase ? null : (memoryUsers[userId] || null);
     const data = await res.json();
     if (data && typeof data === 'object') {
       const normalized = sanitizeUserRecord(data, cleanEmail);
       memoryUsers[userId] = normalized;
       return normalized;
     }
-
     if (forceFirebase) {
       delete memoryUsers[userId];
       return null;
     }
-
     return memoryUsers[userId] || null;
   } catch (err) {
     console.error('Firebase getUser error:', err);
@@ -167,9 +164,7 @@ async function getUser(email, { forceFirebase = false } = {}) {
 
 async function saveUser(email, userData) {
   const cleanEmail = normalizeEmail(email);
-  if (!cleanEmail) {
-    throw new Error('Valid email is required to save user.');
-  }
+  if (!cleanEmail) throw new Error('Valid email is required to save user.');
 
   const userId = emailToKey(cleanEmail);
   const normalized = sanitizeUserRecord(userData, cleanEmail);
@@ -180,10 +175,7 @@ async function saveUser(email, userData) {
     return normalized;
   }
 
-  if (!FIREBASE_DB_URL) {
-    console.warn('FIREBASE_DB_URL is not configured; saving only in memoryUsers.');
-    return normalized;
-  }
+  if (!FIREBASE_DB_URL) return normalized;
 
   const res = await fetch(`${FIREBASE_DB_URL}/users/${userId}.json`, {
     method: 'PUT',
@@ -218,10 +210,70 @@ function buildPublicUser(user) {
     email: normalizeEmail(user.email),
     isPro: plans.length === 4 || Boolean(user.isPro),
     plans,
+    bonusCredits: Number(user.bonusCredits || 0),
+    streakDays: Number(user.streakDays || 0),
+    lastCheckInDate: user.lastCheckInDate || '',
+    referralCode: user.referralCode || emailToKey(user.email).slice(0, 8).toUpperCase(),
+    history: Array.isArray(user.history) ? user.history.slice(0, 30) : [],
     createdAt: user.createdAt || null,
     activatedAt: lastActivation,
     expiresAt,
     payments: payments.slice(-5).reverse()
+  };
+}
+
+async function rewardReferrerIfValid(refCode, newEmail) {
+  const cleanRef = String(refCode || '').trim().toUpperCase();
+  if (!cleanRef || !adminDb) return;
+  try {
+    const snap = await adminDb.ref('users').get();
+    if (!snap.exists()) return;
+    const allUsers = snap.val();
+    for (const [uid, record] of Object.entries(allUsers)) {
+      if (record && String(record.referralCode || '').toUpperCase() === cleanRef && normalizeEmail(record.email) !== normalizeEmail(newEmail)) {
+        const updated = sanitizeUserRecord(record, record.email);
+        updated.bonusCredits = (updated.bonusCredits || 0) + 3;
+        await adminDb.ref(`users/${uid}`).set(updated);
+        break;
+      }
+    }
+  } catch (err) {
+    console.warn('Referral reward error:', err.message);
+  }
+}
+
+async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
+  const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
+  const voiceName = langVoices[gender] || langVoices.female;
+
+  const rateMap = {
+    '0.75': '-25%',
+    '0.9': '-10%',
+    '1.0': '+0%',
+    '1.15': '+15%',
+    '1.25': '+25%',
+    '1.4': '+40%'
+  };
+  const pitchMap = {
+    deep: '-8Hz',
+    default: '+0Hz',
+    bright: '+8Hz'
+  };
+
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+
+  const { audioStream } = tts.toStream(String(scriptText).slice(0, 2200), {
+    rate: rateMap[String(speed)] || '+0%',
+    pitch: pitchMap[pitch] || '+0Hz'
+  });
+
+  const chunks = [];
+  for await (const chunk of audioStream) chunks.push(chunk);
+  const mp3Buffer = Buffer.concat(chunks);
+  return {
+    audioBase64: `data:audio/mp3;base64,${mp3Buffer.toString('base64')}`,
+    voiceName
   };
 }
 
@@ -259,7 +311,7 @@ app.get('/api/health', async (req, res) => {
 // Auth Routes
 app.post('/api/register', async (req, res) => {
   try {
-    const { name, email, password } = req.body || {};
+    const { name, email, password, refCode = '' } = req.body || {};
     const cleanName = String(name || '').trim();
     const cleanEmail = normalizeEmail(email);
     const cleanPassword = String(password || '').trim();
@@ -284,11 +336,14 @@ app.post('/api/register', async (req, res) => {
       authProvider: 'email',
       isPro: false,
       plans: [],
+      bonusCredits: refCode ? 2 : 1,
+      referredBy: String(refCode || '').trim().toUpperCase(),
       payments: [],
       createdAt: new Date().toISOString()
     }, cleanEmail);
 
     await saveUser(cleanEmail, newUser);
+    if (refCode) await rewardReferrerIfValid(refCode, cleanEmail);
 
     return res.status(201).json({
       success: true,
@@ -330,19 +385,13 @@ app.post('/api/login', async (req, res) => {
 // Direct Gmail / Google Sign-In Route
 app.post(['/api/google-login', '/api/social-login'], async (req, res) => {
   try {
-    const { idToken } = req.body || {};
-    if (!idToken) {
-      return res.status(400).json({ error: 'Google token required.' });
-    }
-    if (!getApps().length) {
-      return res.status(500).json({ error: 'Firebase Admin not initialized.' });
-    }
+    const { idToken, refCode = '' } = req.body || {};
+    if (!idToken) return res.status(400).json({ error: 'Google token required.' });
+    if (!getApps().length) return res.status(500).json({ error: 'Firebase Admin not initialized.' });
 
     const decoded = await getAuth().verifyIdToken(idToken);
     const cleanEmail = normalizeEmail(decoded.email);
-    if (!cleanEmail) {
-      return res.status(400).json({ error: 'Valid Google email not found.' });
-    }
+    if (!cleanEmail) return res.status(400).json({ error: 'Valid Google email not found.' });
 
     const cleanName = String(decoded.name || cleanEmail.split('@')[0]).trim();
     let user = await getUser(cleanEmail, { forceFirebase: true });
@@ -355,10 +404,13 @@ app.post(['/api/google-login', '/api/social-login'], async (req, res) => {
         authProvider: 'google',
         isPro: false,
         plans: [],
+        bonusCredits: refCode ? 2 : 1,
+        referredBy: String(refCode || '').trim().toUpperCase(),
         payments: [],
         createdAt: new Date().toISOString()
       }, cleanEmail);
       await saveUser(cleanEmail, user);
+      if (refCode) await rewardReferrerIfValid(refCode, cleanEmail);
     } else if (!user.name && cleanName) {
       user.name = cleanName;
       await saveUser(cleanEmail, user);
@@ -383,12 +435,97 @@ app.post('/api/user-status', async (req, res) => {
     const user = await getUser(cleanEmail, { forceFirebase: true });
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    return res.json({
-      user: buildPublicUser(user)
-    });
+    return res.json({ user: buildPublicUser(user) });
   } catch (err) {
     console.error('User status error:', err);
     return res.status(500).json({ error: 'Sync failed' });
+  }
+});
+
+// Daily Streak Check-In & Bonus Credit Route
+app.post('/api/daily-checkin', async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return res.status(400).json({ error: 'Please login first to claim daily bonus!' });
+
+    const user = await getUser(cleanEmail, { forceFirebase: true });
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    const today = new Date().toISOString().split('T')[0];
+    if (user.lastCheckInDate === today) {
+      return res.json({
+        alreadyClaimed: true,
+        message: 'Today’s bonus credit already claimed! Come back tomorrow.',
+        user: buildPublicUser(user)
+      });
+    }
+
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    user.streakDays = user.lastCheckInDate === yesterday ? (user.streakDays || 0) + 1 : 1;
+    user.lastCheckInDate = today;
+    const reward = user.streakDays >= 7 ? 3 : 2;
+    user.bonusCredits = (user.bonusCredits || 0) + reward;
+
+    await saveUser(cleanEmail, user);
+    return res.json({
+      success: true,
+      reward,
+      message: `Day ${user.streakDays} Streak! +${reward} Bonus Studio Credits added!`,
+      user: buildPublicUser(user)
+    });
+  } catch (err) {
+    console.error('Check-in error:', err);
+    return res.status(500).json({ error: 'Failed to claim daily bonus.' });
+  }
+});
+
+// Consume 1 Bonus Credit Route
+app.post('/api/use-bonus', async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail) return res.status(400).json({ error: 'Email required' });
+
+    const user = await getUser(cleanEmail, { forceFirebase: true });
+    if (!user || (user.bonusCredits || 0) <= 0) {
+      return res.status(400).json({ error: 'No bonus credits remaining.' });
+    }
+
+    user.bonusCredits = Math.max(0, (user.bonusCredits || 0) - 1);
+    await saveUser(cleanEmail, user);
+    return res.json({ success: true, user: buildPublicUser(user) });
+  } catch {
+    return res.status(500).json({ error: 'Could not update bonus credit.' });
+  }
+});
+
+// Cloud History Sync Route
+app.post('/api/save-history', async (req, res) => {
+  try {
+    const { email, item } = req.body || {};
+    const cleanEmail = normalizeEmail(email);
+    if (!cleanEmail || !item) return res.status(400).json({ error: 'Invalid history payload' });
+
+    const user = await getUser(cleanEmail, { forceFirebase: true });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    user.history = Array.isArray(user.history) ? user.history : [];
+    user.history.unshift({
+      topic: String(item.topic || '').slice(0, 140),
+      language: String(item.language || ''),
+      platform: String(item.platform || ''),
+      mode: String(item.mode || ''),
+      reply: String(item.reply || '').slice(0, 6000),
+      time: String(item.time || '')
+    });
+    if (user.history.length > 30) user.history = user.history.slice(0, 30);
+
+    await saveUser(cleanEmail, user);
+    return res.json({ success: true, history: user.history });
+  } catch (err) {
+    console.error('Save cloud history error:', err);
+    return res.status(500).json({ error: 'Cloud history sync failed' });
   }
 });
 
@@ -580,9 +717,21 @@ app.post('/api/generate-image', async (req, res) => {
   }
 });
 
+// 4-Scene Video + Optional Auto Neural Voiceover
 app.post('/api/generate-video', async (req, res) => {
   try {
-    const { prompt, aspectRatio = '16:9', language = 'Pure English', style = 'Cinematic 8K' } = req.body || {};
+    const {
+      prompt,
+      aspectRatio = '16:9',
+      language = 'Pure English',
+      style = 'Cinematic 8K',
+      withVoiceover = true,
+      targetLang = 'bn',
+      gender = 'female',
+      speed = '1.0',
+      pitch = 'default'
+    } = req.body || {};
+
     if (!prompt || !String(prompt).trim()) {
       return res.status(400).json({ error: 'Please enter a video prompt!' });
     }
@@ -593,6 +742,9 @@ app.post('/api/generate-video', async (req, res) => {
     if (aspectRatio === '9:16') { width = 720; height = 1280; }
     if (aspectRatio === '1:1') { width = 960; height = 960; }
 
+    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
+    const voiceLangLabel = langNames[targetLang] || language;
+
     let scenes = [
       `${cleanPrompt}, ${style}, wide establishing shot, dramatic volumetric lighting, ultra detailed, 8k`,
       `${cleanPrompt}, ${style}, medium tracking shot, dynamic motion, shallow depth of field, 8k`,
@@ -601,13 +753,14 @@ app.post('/api/generate-video', async (req, res) => {
     ];
     let sceneCaptions = [cleanPrompt, cleanPrompt, cleanPrompt, cleanPrompt];
     let caption = cleanPrompt;
+    let narrationScript = cleanPrompt;
 
     try {
       const planRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `You are an elite AI Film Director. Create a 4-shot continuous visual storyboard for: "${cleanPrompt}" in "${style}" visual style. Keep the main subject and lighting consistent across all 4 shots.
+        contents: `You are an elite AI Film Director & Short-Form Video Creator. Create a 4-shot continuous visual storyboard and an 8-second spoken voiceover narration for: "${cleanPrompt}" in "${style}" visual style.
 Return ONLY valid JSON (no markdown backticks):
-{"scenes":["shot 1 English prompt","shot 2 English prompt","shot 3 English prompt","shot 4 English prompt"],"sceneCaptions":["short 4-6 word subtitle 1 in ${language}","short 4-6 word subtitle 2 in ${language}","short 4-6 word subtitle 3 in ${language}","short 4-6 word subtitle 4 in ${language}"],"caption":"One punchy overall cinematic title in ${language}"}`
+{"scenes":["shot 1 English prompt","shot 2 English prompt","shot 3 English prompt","shot 4 English prompt"],"sceneCaptions":["short 4-6 word subtitle 1 in ${voiceLangLabel}","short 4-6 word subtitle 2 in ${voiceLangLabel}","short 4-6 word subtitle 3 in ${voiceLangLabel}","short 4-6 word subtitle 4 in ${voiceLangLabel}"],"narration":"An engaging 18 to 24 word spoken voiceover narration in ${voiceLangLabel} matching the 4 scenes","caption":"One punchy overall cinematic title in ${voiceLangLabel}"}`
       });
       const cleaned = (planRes.text || '').replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleaned);
@@ -617,20 +770,121 @@ Return ONLY valid JSON (no markdown backticks):
       if (Array.isArray(parsed.sceneCaptions) && parsed.sceneCaptions.length >= 4) {
         sceneCaptions = parsed.sceneCaptions.slice(0, 4);
       }
+      if (parsed.narration) narrationScript = parsed.narration;
       if (parsed.caption) caption = parsed.caption;
     } catch {}
 
     const baseSeed = Math.floor(Math.random() * 900000);
-    const frames = await Promise.all([
+    const framePromises = Promise.all([
       fetchImageBase64(scenes[0], width, height, baseSeed + 1),
       fetchImageBase64(scenes[1], width, height, baseSeed + 2),
       fetchImageBase64(scenes[2], width, height, baseSeed + 3),
       fetchImageBase64(scenes[3], width, height, baseSeed + 4)
     ]);
 
-    return res.json({ frames, scenes, sceneCaptions, caption });
+    const voicePromise = withVoiceover
+      ? synthesizeMp3Base64(narrationScript, targetLang, gender, speed, pitch).catch(() => null)
+      : Promise.resolve(null);
+
+    const [frames, voiceResult] = await Promise.all([framePromises, voicePromise]);
+
+    return res.json({
+      frames,
+      scenes,
+      sceneCaptions,
+      caption,
+      narrationScript,
+      audioBase64: voiceResult ? voiceResult.audioBase64 : null
+    });
   } catch {
     return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
+  }
+});
+
+// One-Click Full Viral Reel Pack (Script + Voiceover + 4-Scene Video)
+app.post('/api/viral-reel-pack', async (req, res) => {
+  try {
+    const {
+      prompt,
+      aspectRatio = '9:16',
+      language = 'Mix (Bengali + Banglish + English)',
+      style = 'Cinematic 8K',
+      targetLang = 'bn',
+      gender = 'female',
+      speed = '1.0',
+      pitch = 'default'
+    } = req.body || {};
+
+    if (!prompt || !String(prompt).trim()) {
+      return res.status(400).json({ error: 'Please enter a topic for your Full Viral Reel Pack!' });
+    }
+
+    const cleanPrompt = String(prompt).trim();
+    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
+    const voiceLangLabel = langNames[targetLang] || language;
+
+    let packData = {
+      hook: `Stop scrolling! Here is the truth about ${cleanPrompt}...`,
+      captionText: `${cleanPrompt} — Watch till the end! #viral #trending #hookmasterai`,
+      narration: `আজ আমরা জানব ${cleanPrompt} সম্পর্কে এমন একটি গোপন রহস্য যা খুব কম মানুষই জানে!`,
+      scenes: [
+        `${cleanPrompt}, ${style}, dramatic hook shot, 8k`,
+        `${cleanPrompt}, ${style}, action mid-shot, cinematic lighting, 8k`,
+        `${cleanPrompt}, ${style}, intense close-up detail, 8k`,
+        `${cleanPrompt}, ${style}, epic climax visual, 8k`
+      ],
+      sceneCaptions: [cleanPrompt, cleanPrompt, cleanPrompt, cleanPrompt],
+      title: cleanPrompt
+    };
+
+    try {
+      const aiRes = await ai.models.generateContent({
+        model: MODELS[0],
+        contents: `You are an elite Viral Reels & Shorts Producer. Create a complete Viral Reel Pack for topic: "${cleanPrompt}".
+Return ONLY valid JSON (no markdown backticks):
+{
+  "hook": "1 explosive 3-second scroll-stopper hook in ${language}",
+  "captionText": "Ready-to-post viral caption + 8 targeted hashtags in ${language}",
+  "narration": "Crisp 20-25 word spoken voiceover script in ${voiceLangLabel} with natural punctuation",
+  "scenes": ["shot 1 English image prompt", "shot 2 English image prompt", "shot 3 English image prompt", "shot 4 English image prompt"],
+  "sceneCaptions": ["short subtitle 1 in ${voiceLangLabel}", "short subtitle 2 in ${voiceLangLabel}", "short subtitle 3 in ${voiceLangLabel}", "short subtitle 4 in ${voiceLangLabel}"],
+  "title": "Short title in ${voiceLangLabel}"
+}`
+      });
+      const cleaned = (aiRes.text || '').replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+      packData = { ...packData, ...parsed };
+    } catch {}
+
+    let width = 720;
+    let height = 1280;
+    if (aspectRatio === '16:9') { width = 1280; height = 720; }
+    if (aspectRatio === '1:1') { width = 960; height = 960; }
+
+    const baseSeed = Math.floor(Math.random() * 900000);
+    const [frames, voiceResult] = await Promise.all([
+      Promise.all([
+        fetchImageBase64(`${packData.scenes[0]}, ${style}`, width, height, baseSeed + 1),
+        fetchImageBase64(`${packData.scenes[1]}, ${style}`, width, height, baseSeed + 2),
+        fetchImageBase64(`${packData.scenes[2]}, ${style}`, width, height, baseSeed + 3),
+        fetchImageBase64(`${packData.scenes[3]}, ${style}`, width, height, baseSeed + 4)
+      ]),
+      synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch(() => null)
+    ]);
+
+    const markdownSummary = `### 1. Explosive 3-Second Viral Hook\n${packData.hook}\n\n### 2. Spoken Voiceover Script (${voiceLangLabel})\n${packData.narration}\n\n### 3. Ready-to-Post Caption & Hashtags\n${packData.captionText}`;
+
+    return res.json({
+      markdownSummary,
+      frames,
+      sceneCaptions: packData.sceneCaptions,
+      caption: packData.title,
+      narrationScript: packData.narration,
+      audioBase64: voiceResult ? voiceResult.audioBase64 : null
+    });
+  } catch (err) {
+    console.error('Viral Reel Pack error:', err);
+    return res.status(500).json({ error: 'Could not generate Full Viral Reel Pack right now. Try again!' });
   }
 });
 
@@ -667,40 +921,10 @@ app.post('/api/generate-audio', async (req, res) => {
       } catch {}
     }
 
-    const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
-    const voiceName = langVoices[gender] || langVoices.female;
-
-    const rateMap = {
-      '0.75': '-25%',
-      '0.9': '-10%',
-      '1.0': '+0%',
-      '1.15': '+15%',
-      '1.25': '+25%',
-      '1.4': '+40%'
-    };
-    const pitchMap = {
-      deep: '-8Hz',
-      default: '+0Hz',
-      bright: '+8Hz'
-    };
-
-    const rateValue = rateMap[String(speed)] || '+0%';
-    const pitchValue = pitchMap[pitch] || '+0Hz';
-
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-
-    const { audioStream } = tts.toStream(finalScript.slice(0, 2000), {
-      rate: rateValue,
-      pitch: pitchValue
-    });
-
-    const chunks = [];
-    for await (const chunk of audioStream) chunks.push(chunk);
-    const mp3Buffer = Buffer.concat(chunks);
+    const { audioBase64, voiceName } = await synthesizeMp3Base64(finalScript, targetLang, gender, speed, pitch);
 
     return res.json({
-      audioBase64: `data:audio/mp3;base64,${mp3Buffer.toString('base64')}`,
+      audioBase64,
       scriptUsed: finalScript,
       voiceUsed: voiceName,
       speedUsed: speed,
