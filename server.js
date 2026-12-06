@@ -328,7 +328,7 @@ app.post('/api/login', async (req, res) => {
 });
 
 // Direct Gmail / Google Sign-In Route
-app.post('/api/google-login', async (req, res) => {
+app.post(['/api/google-login', '/api/social-login'], async (req, res) => {
   try {
     const { idToken } = req.body || {};
     if (!idToken) {

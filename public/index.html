@@ -511,14 +511,7 @@
       transition: 0.2s;
     }
     .google-auth-btn:hover { background: #f3f4f6; }
-    .fb-auth-btn {
-      width: 100%; background: #1877f2; color: #ffffff;
-      border: none; padding: 10px; border-radius: 9px;
-      font-weight: 700; font-size: 0.88rem; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      margin-top: 8px; transition: 0.2s;
-    }
-    .fb-auth-btn:hover { background: #166fe5; }
+
     .history-item {
       background: var(--bg-input); border: 1px solid var(--border);
       border-radius: 9px; padding: 10px; margin-bottom: 8px; cursor: pointer;
@@ -566,7 +559,7 @@
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
       <p style="margin-top:5px; color: var(--text-muted);">
-        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>Neural .MP3 Audio & Dubbing</strong> (Male/Female voices, 1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>AI Video Generator</strong> (1/day free).
+        All-in-One AI Workspace: <strong>AI Chat & File Analyzer</strong> (20/day free), <strong>HD Image Generator</strong> (3/day free), <strong>Neural .MP3 Audio & Dubbing</strong> (Speed/Pitch & Male/Female voices, 1/day free), <strong>Talk with AI</strong> (10 voice turns free), and <strong>4-Scene AI Video Generator</strong> (1/day free).
       </p>
     </div>
   </div>
@@ -587,7 +580,7 @@
           <select id="mode-select" class="filter-select mode-select" onchange="updatePlaceholder()">
             <option value="chat" selected>Mode: AI Chat</option>
             <option value="image">Mode: AI Image (HD)</option>
-            <option value="video">Mode: AI Video (MP4/WebM)</option>
+            <option value="video">Mode: AI Video (4-Scene)</option>
             <option value="tts">Mode: Audio (.MP3)</option>
             <option value="dubbing">Mode: AI Dubbing (.MP3)</option>
             <option value="talk">Mode: Talk with AI</option>
@@ -614,6 +607,13 @@
             <option value="9:16">9:16 Reels</option>
           </select>
 
+          <select id="video-style-select" class="filter-select" style="display:none;">
+            <option value="Cinematic 8K" selected>Style: Cinematic 8K</option>
+            <option value="Anime Illustrated">Style: Anime / Illustrated</option>
+            <option value="Cyberpunk Neon">Style: Cyberpunk Neon</option>
+            <option value="Ultra Realistic">Style: Ultra Realistic</option>
+          </select>
+
           <select id="voice-lang-select" class="filter-select" style="display:none;">
             <option value="bn">Audio Lang: Bengali (বাংলা)</option>
             <option value="hi">Audio Lang: Hindi (हिन्दी)</option>
@@ -623,6 +623,21 @@
           <select id="voice-gender-select" class="filter-select" style="display:none;">
             <option value="female">Voice: Female</option>
             <option value="male">Voice: Male</option>
+          </select>
+
+          <select id="voice-speed-select" class="filter-select" style="display:none;">
+            <option value="1.0" selected>Speed: 1.0x (Normal)</option>
+            <option value="0.75">Speed: 0.75x (Slow)</option>
+            <option value="0.9">Speed: 0.9x (Calm)</option>
+            <option value="1.15">Speed: 1.15x (Crisp)</option>
+            <option value="1.25">Speed: 1.25x (Fast)</option>
+            <option value="1.4">Speed: 1.4x (Ultra Fast)</option>
+          </select>
+
+          <select id="voice-pitch-select" class="filter-select" style="display:none;">
+            <option value="default" selected>Pitch: Normal</option>
+            <option value="deep">Pitch: Deep / Low</option>
+            <option value="bright">Pitch: Bright / High</option>
           </select>
 
           <select id="platform-select" class="filter-select" style="display:none;">
@@ -671,10 +686,7 @@
           <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" height="18" alt="Google" />
           Continue with Google
         </button>
-        <button type="button" id="fb-login-btn" class="fb-auth-btn" onclick="loginWithFacebook()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-          Continue with Facebook
-        </button>
+
         <div id="auth-status" class="vip-status"></div>
       </div>
 
@@ -713,7 +725,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
-            <p>Unlimited Neural .MP3 TTS, Multi-Language Dubbing (Male/Female) & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
+            <p>Unlimited Neural .MP3 TTS, Multi-Language Dubbing (Male/Female, Speed & Pitch) & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
           </div>
           <button id="buy-audio" class="plan-buy-btn" onclick="startDirectPayment('audio')">Buy ₹139</button>
         </div>
@@ -721,7 +733,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>4. Video Generation — ₹199 / Year</h4>
-            <p>Unlimited AI Video Generation + 100% Watermark-Free Export (Free: 1/day with watermark)</p>
+            <p>Unlimited 4-Scene AI Video Generation + 100% Watermark-Free Export (Free: 1/day with watermark)</p>
           </div>
           <button id="buy-video" class="plan-buy-btn" onclick="startDirectPayment('video')">Buy ₹199</button>
         </div>
@@ -1133,37 +1145,50 @@
       const sendBtn = document.getElementById('send-btn');
       const platformSelect = document.getElementById('platform-select');
       const aspectSelect = document.getElementById('aspect-select');
+      const videoStyleSelect = document.getElementById('video-style-select');
       const voiceLangSelect = document.getElementById('voice-lang-select');
       const voiceGenderSelect = document.getElementById('voice-gender-select');
+      const voiceSpeedSelect = document.getElementById('voice-speed-select');
+      const voicePitchSelect = document.getElementById('voice-pitch-select');
 
       platformSelect.style.display = 'none';
       aspectSelect.style.display = 'none';
+      videoStyleSelect.style.display = 'none';
       voiceLangSelect.style.display = 'none';
       voiceGenderSelect.style.display = 'none';
+      voiceSpeedSelect.style.display = 'none';
+      voicePitchSelect.style.display = 'none';
 
       if (mode === 'image') {
         input.placeholder = 'Describe the HD image you want to generate...';
         sendBtn.textContent = 'Create Img';
         aspectSelect.style.display = 'inline-block';
       } else if (mode === 'video') {
-        input.placeholder = 'Describe your video scene to generate an AI video...';
+        input.placeholder = 'Describe your 4-scene cinematic video story...';
         sendBtn.textContent = 'Make Video';
         aspectSelect.style.display = 'inline-block';
+        videoStyleSelect.style.display = 'inline-block';
       } else if (mode === 'tts') {
         input.placeholder = 'Enter text/script to convert into clear .MP3 audio...';
         sendBtn.textContent = 'Make .MP3';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
+        voiceSpeedSelect.style.display = 'inline-block';
+        voicePitchSelect.style.display = 'inline-block';
       } else if (mode === 'dubbing') {
         input.placeholder = 'Enter text/dialogue to dub into selected language (.MP3)...';
         sendBtn.textContent = 'Dub .MP3';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
+        voiceSpeedSelect.style.display = 'inline-block';
+        voicePitchSelect.style.display = 'inline-block';
       } else if (mode === 'talk') {
         input.placeholder = 'Tap Mic to talk continuously with AI or type here...';
         sendBtn.textContent = 'Speak';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
+        voiceSpeedSelect.style.display = 'inline-block';
+        voicePitchSelect.style.display = 'inline-block';
       } else if (mode === 'file') {
         input.placeholder = 'Attach PDF/Image (+ File) & ask your question...';
         sendBtn.textContent = 'Analyze';
@@ -1242,7 +1267,7 @@
       }
     }
 
-    async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark) {
+    async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark, sceneCaptions = []) {
       const images = await Promise.all(frameUrls.map(loadImageElement));
       let logoImg = null;
       if (addWatermark) {
@@ -1270,7 +1295,7 @@
       });
 
       recorder.start();
-      const totalDuration = 6000;
+      const totalDuration = 8000;
       const sceneDuration = totalDuration / images.length;
       const startTime = performance.now();
 
@@ -1297,15 +1322,19 @@
 
           const grad = ctx.createLinearGradient(0, canvas.height * 0.72, 0, canvas.height);
           grad.addColorStop(0, 'rgba(0,0,0,0)');
-          grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.78)');
           ctx.fillStyle = grad;
           ctx.fillRect(0, canvas.height * 0.72, canvas.width, canvas.height * 0.28);
 
-          if (captionText) {
+          const activeSubtitle = (Array.isArray(sceneCaptions) && sceneCaptions[sceneIdx])
+            ? sceneCaptions[sceneIdx]
+            : captionText;
+
+          if (activeSubtitle) {
             ctx.fillStyle = '#ffffff';
             ctx.font = `600 ${Math.round(canvas.width * 0.026)}px Segoe UI, sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText(captionText.slice(0, 75), canvas.width * 0.5, canvas.height * 0.92);
+            ctx.fillText(String(activeSubtitle).slice(0, 75), canvas.width * 0.5, canvas.height * 0.92);
           }
 
           if (addWatermark && logoImg) {
@@ -1388,11 +1417,13 @@
     async function speakNeuralAndMaybeContinue(text, continueListening = false) {
       const targetLang = document.getElementById('voice-lang-select').value;
       const gender = document.getElementById('voice-gender-select').value;
+      const speed = document.getElementById('voice-speed-select').value;
+      const pitch = document.getElementById('voice-pitch-select').value;
       try {
         const res = await fetch('/api/generate-audio', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, targetLang, gender, mode: 'tts' })
+          body: JSON.stringify({ text, targetLang, gender, speed, pitch, mode: 'tts' })
         });
         const data = await res.json();
         if (res.ok && data.audioBase64) {
@@ -1411,6 +1442,7 @@
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
         utterance.lang = { bn: 'bn-IN', hi: 'hi-IN', en: 'en-IN' }[targetLang] || 'bn-IN';
+        utterance.rate = parseFloat(speed) || 1.0;
         utterance.onend = () => {
           if (continueListening && talkSessionActive && canUseBucket('talk')) {
             setTimeout(() => startVoiceInput(true), 400);
@@ -1637,8 +1669,11 @@
       const platform = document.getElementById('platform-select').value;
       const mode = document.getElementById('mode-select').value;
       const aspectRatio = document.getElementById('aspect-select').value;
+      const videoStyle = document.getElementById('video-style-select').value;
       const targetLang = document.getElementById('voice-lang-select').value;
       const gender = document.getElementById('voice-gender-select').value;
+      const speed = document.getElementById('voice-speed-select').value;
+      const pitch = document.getElementById('voice-pitch-select').value;
       const prompt = input.value.trim();
 
       if (!prompt && !attachedFile) return;
@@ -1665,7 +1700,7 @@
       appendMessage(displayPrompt, true);
       input.value = '';
       sendBtn.disabled = true;
-      showTypingLoader(mode === 'video' ? 'Rendering 4 cinematic AI scenes & compiling video (takes ~12s)...' : '');
+      showTypingLoader(mode === 'video' ? 'Rendering 4 cinematic AI scenes & compiling 8s video (takes ~12s)...' : '');
 
       try {
         if (mode === 'image') {
@@ -1704,18 +1739,23 @@
           const res = await fetch('/api/generate-video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt, aspectRatio, language })
+            body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle })
           });
           const data = await res.json();
 
           if (res.ok && data.frames && data.frames.length > 0) {
             const isWatermarked = !hasPlan('video');
-            const videoUrl = await renderCinematicVideoFromFrames(data.frames, data.caption, isWatermarked);
+            const videoUrl = await renderCinematicVideoFromFrames(
+              data.frames,
+              data.caption,
+              isWatermarked,
+              data.sceneCaptions || []
+            );
             removeTypingLoader();
 
             if (!hasPlan('video')) incrementUsage('video');
             appendMessage(
-              `### AI Generated Cinematic Video\n**Scene Sequence:** ${data.caption}`,
+              `### AI Generated 4-Scene Video (${videoStyle})\n**Title:** ${data.caption}`,
               false,
               '',
               {
@@ -1735,7 +1775,7 @@
           const res = await fetch('/api/generate-audio', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: prompt, targetLang, gender, mode })
+            body: JSON.stringify({ text: prompt, targetLang, gender, speed, pitch, mode })
           });
           const data = await res.json();
           removeTypingLoader();
@@ -1743,8 +1783,9 @@
           if (res.ok && data.audioBase64) {
             if (!hasPlan('audio')) incrementUsage('audio');
             const genderLabel = gender === 'male' ? 'Male Neural Voice' : 'Female Neural Voice';
+            const pitchLabel = pitch === 'default' ? 'Normal Pitch' : (pitch === 'deep' ? 'Deep Pitch' : 'Bright Pitch');
             appendMessage(
-              `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated .MP3 Audio'} (${genderLabel})\n${data.scriptUsed}`,
+              `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated .MP3 Audio'} (${genderLabel} • ${speed}x • ${pitchLabel})\n${data.scriptUsed}`,
               false,
               data.scriptUsed,
               { audioUrl: data.audioBase64 }
@@ -1799,7 +1840,7 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('chat-box').innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next HD image, AI video, .MP3 voiceover, or question.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next HD image, 4-scene AI video, .MP3 voiceover, or question.</p>
         </div>
       `;
     }
@@ -1893,10 +1934,10 @@
     syncUserStatus();
   </script>
 
-  <!-- Firebase Google & Facebook Sign-In Module -->
+  <!-- Firebase Google Sign-In Module -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfDu2Z7zXqbCyp5bW9r6es4UMJIO6p4To",
@@ -1911,19 +1952,16 @@
     const googleProvider = new GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-    const facebookProvider = new FacebookAuthProvider();
-    facebookProvider.addScope('email');
-
-    async function handleSocialSignIn(provider, btnId, label) {
+    window.loginWithGoogle = async function () {
       const statusEl = document.getElementById('auth-status');
-      const btn = document.getElementById(btnId);
+      const btn = document.getElementById('google-login-btn');
 
       statusEl.style.color = '#9ca3af';
-      statusEl.textContent = `Opening ${label} Sign-In...`;
+      statusEl.textContent = 'Opening Google Sign-In...';
       if (btn) btn.disabled = true;
 
       try {
-        const result = await signInWithPopup(auth, provider);
+        const result = await signInWithPopup(auth, googleProvider);
         const idToken = await result.user.getIdToken();
 
         const res = await fetch('/api/social-login', {
@@ -1942,26 +1980,21 @@
           setTimeout(closeAuthModal, 800);
         } else {
           statusEl.style.color = '#f87171';
-          statusEl.textContent = data.error || `${label} login verification failed.`;
+          statusEl.textContent = data.error || 'Google login verification failed.';
         }
       } catch (err) {
         statusEl.style.color = '#f87171';
         if (err && err.code === 'auth/popup-closed-by-user') {
-          statusEl.textContent = `${label} sign-in popup closed.`;
-        } else if (err && err.code === 'auth/account-exists-with-different-credential') {
-          statusEl.textContent = 'This email is already registered with another sign-in method.';
+          statusEl.textContent = 'Google sign-in popup closed.';
         } else if (err && err.code === 'auth/unauthorized-domain') {
           statusEl.textContent = 'Domain not authorized in Firebase Auth settings.';
         } else {
-          statusEl.textContent = err?.message || `${label} Sign-In failed.`;
+          statusEl.textContent = err?.message || 'Google Sign-In failed.';
         }
       } finally {
         if (btn) btn.disabled = false;
       }
-    }
-
-    window.loginWithGoogle = () => handleSocialSignIn(googleProvider, 'google-login-btn', 'Google');
-    window.loginWithFacebook = () => handleSocialSignIn(facebookProvider, 'fb-login-btn', 'Facebook');
+    };
   </script>
 </body>
 </html>
