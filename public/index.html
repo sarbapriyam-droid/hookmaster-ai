@@ -559,7 +559,7 @@
   </header>
 
   <div class="chips-bar">
-    <div class="chip hot-chip" onclick="useChip('রাত ২টোয় রহস্যময় পুরনো বাড়ির গল্প', 'reelpack')">Full Viral Reel Pack</div>
+    <div class="chip hot-chip" onclick="useChip('রাত দুটোয় রহস্যময় পুরনো বাড়ির গল্প', 'reelpack')">Full Viral Reel Pack</div>
     <div class="chip" onclick="useChip('Cinematic drone shot flying over Howrah Bridge at night in rain', 'video')">Talking AI Video</div>
     <div class="chip" onclick="useChip('Cyberpunk Samurai neon rain city 8k', 'image')">AI Image + Thumb</div>
     <div class="chip" onclick="useChip('স্বপ্ন পূরণ করতে হলে আজ থেকেই পরিশ্রম শুরু করো!', 'tts')">Audio .MP3 + .SRT</div>
@@ -634,14 +634,14 @@
           </select>
 
           <select id="voice-lang-select" class="filter-select" style="display:none;">
-            <option value="bn">Voice Lang: Bengali (বাংলা)</option>
-            <option value="hi">Voice Lang: Hindi (हिन्दी)</option>
-            <option value="en">Voice Lang: English</option>
+            <option value="bn">Voice: Bengali (Kolkata)</option>
+            <option value="hi">Voice: Hindi (हिन्दी)</option>
+            <option value="en">Voice: English (India)</option>
           </select>
 
           <select id="voice-gender-select" class="filter-select" style="display:none;">
-            <option value="female">Voice: Female</option>
-            <option value="male">Voice: Male</option>
+            <option value="female">Gender: Female</option>
+            <option value="male">Gender: Male</option>
           </select>
 
           <select id="voice-speed-select" class="filter-select" style="display:none;">
@@ -888,6 +888,16 @@
       document.getElementById('install-btn').style.display = 'inline-block';
     });
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function installPWA() {
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
@@ -1061,7 +1071,6 @@
       updateBonusUI();
     }
 
-    // Daily Bonus & Referral Modal Actions
     function openBonusModal() {
       document.getElementById('bonus-status').textContent = '';
       updateBonusUI();
@@ -1112,7 +1121,6 @@
       statusEl.textContent = 'Invite link copied! Share it to earn +3 Bonus Credits per signup.';
     }
 
-    // Thumbnail Text Overlay Studio Functions
     async function openThumbEditor(imageUrl) {
       activeThumbBaseImg = await loadImageElement(imageUrl);
       document.getElementById('thumb-text-input').value = 'VIRAL SECRET!';
@@ -1176,7 +1184,6 @@
       link.click();
     }
 
-    // Auto-Captions (.SRT Generator)
     function generateSrtContent(scriptText, totalSeconds = 8) {
       const sentences = String(scriptText || '')
         .split(/(?<=[।.!?])\s+/)
@@ -1560,7 +1567,6 @@
       }
     }
 
-    // 4-Scene Video Renderer with Optional Merged Neural Voiceover Audio
     async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark, sceneCaptions = [], audioBase64 = null) {
       const images = await Promise.all(frameUrls.map(loadImageElement));
       let logoImg = null;
@@ -1583,8 +1589,11 @@
           const audioResp = await fetch(audioBase64);
           const arrayBuf = await audioResp.arrayBuffer();
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume().catch(() => {});
+          }
           const decodedBuffer = await audioCtx.decodeAudioData(arrayBuf);
-          totalDuration = Math.min(18000, Math.max(7000, Math.round(decodedBuffer.duration * 1000) + 400));
+          totalDuration = Math.min(16000, Math.max(6000, Math.round(decodedBuffer.duration * 1000) + 300));
 
           const dest = audioCtx.createMediaStreamDestination();
           audioSource = audioCtx.createBufferSource();
@@ -1599,20 +1608,32 @@
       const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
         ? 'video/webm;codecs=vp9,opus'
         : 'video/webm';
-      const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3500000 });
+      const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3000000 });
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
 
       const donePromise = new Promise((resolve) => {
-        recorder.onstop = () => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
           if (audioCtx) audioCtx.close().catch(() => {});
           const blob = new Blob(chunks, { type: 'video/webm' });
           resolve(URL.createObjectURL(blob));
         };
+        recorder.onstop = finish;
+        setTimeout(() => {
+          if (recorder.state !== 'inactive') {
+            try { recorder.stop(); } catch {}
+          }
+          finish();
+        }, totalDuration + 2500);
       });
 
-      recorder.start();
-      if (audioSource) audioSource.start(0);
+      recorder.start(250);
+      if (audioSource) {
+        try { audioSource.start(0); } catch {}
+      }
 
       const sceneDuration = totalDuration / images.length;
       const startTime = performance.now();
@@ -1665,12 +1686,14 @@
             ctx.restore();
           }
 
-          requestAnimationFrame(drawFrame);
+          setTimeout(() => drawFrame(performance.now()), 33);
         }
-        requestAnimationFrame(drawFrame);
+        drawFrame(startTime);
       });
 
-      recorder.stop();
+      if (recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch {}
+      }
       return await donePromise;
     }
 
@@ -1738,11 +1761,11 @@
       const speed = document.getElementById('voice-speed-select').value;
       const pitch = document.getElementById('voice-pitch-select').value;
       try {
-        const res = await fetch('/api/generate-audio', {
+        const res = await fetchWithTimeout('/api/generate-audio', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, targetLang, gender, speed, pitch, mode: 'talk' })
-        });
+        }, 25000);
         const data = await res.json();
         if (res.ok && data.audioBase64) {
           const audio = new Audio(data.audioBase64);
@@ -1928,8 +1951,8 @@
           const dlMp3 = document.createElement('a');
           dlMp3.className = 'download-btn';
           dlMp3.href = extraMedia.audioUrl;
-          dlMp3.download = `HookMaster_Audio_${Date.now()}.mp3`;
-          dlMp3.textContent = 'Download .MP3 File';
+          dlMp3.download = `HookMaster_Audio_${Date.now()}.wav`;
+          dlMp3.textContent = 'Download Audio File';
           actionBar.appendChild(dlMp3);
           msgDiv.appendChild(actionBar);
         }
@@ -1971,13 +1994,19 @@
     }
 
     function showTypingLoader(statusText = '') {
+      removeTypingLoader();
       const chatBox = document.getElementById('chat-box');
       const loaderDiv = document.createElement('div');
       loaderDiv.className = 'message ai-msg';
       loaderDiv.id = 'typing-loader';
-      loaderDiv.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div>${statusText ? `<div style="font-size:0.78rem;color:#9ca3af;margin-top:4px;">${statusText}</div>` : ''}`;
+      loaderDiv.innerHTML = `<div class="typing-dots"><span></span><span></span><span></span></div>${statusText ? `<div id="loader-status-text" style="font-size:0.78rem;color:#9ca3af;margin-top:4px;">${statusText}</div>` : ''}`;
       chatBox.appendChild(loaderDiv);
       chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function updateTypingLoader(newText) {
+      const el = document.getElementById('loader-status-text');
+      if (el) el.textContent = newText;
     }
 
     function removeTypingLoader() {
@@ -2047,17 +2076,18 @@
       sendBtn.disabled = true;
 
       let loaderMsg = '';
-      if (mode === 'reelpack') loaderMsg = 'Building Full Viral Reel Pack (Hook + Script + Voiceover + 4-Scene Video)...';
-      else if (mode === 'video') loaderMsg = 'Rendering 4 cinematic AI scenes & merging voiceover audio (~14s)...';
+      if (mode === 'reelpack') loaderMsg = 'Building Full Viral Reel Pack (Hook + Kolkata Bengali Voiceover + 4-Scene Video)...';
+      else if (mode === 'video') loaderMsg = 'Rendering 4 cinematic AI scenes & voiceover (~15s)...';
+      else if (mode === 'tts' || mode === 'dubbing') loaderMsg = 'Generating Kolkata Bengali voiceover...';
       showTypingLoader(loaderMsg);
 
       try {
         if (mode === 'image') {
-          const res = await fetch('/api/generate-image', {
+          const res = await fetchWithTimeout('/api/generate-image', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio })
-          });
+          }, 35000);
           const data = await res.json();
           removeTypingLoader();
 
@@ -2085,14 +2115,15 @@
         }
 
         if (mode === 'reelpack') {
-          const res = await fetch('/api/viral-reel-pack', {
+          const res = await fetchWithTimeout('/api/viral-reel-pack', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, targetLang, gender, speed, pitch })
-          });
+          }, 50000);
           const data = await res.json();
 
           if (res.ok && data.frames && data.frames.length > 0) {
+            updateTypingLoader('Compiling final 4-scene talking video...');
             const isWatermarked = !hasPlan('video');
             const videoUrl = await renderCinematicVideoFromFrames(
               data.frames,
@@ -2125,14 +2156,15 @@
         }
 
         if (mode === 'video') {
-          const res = await fetch('/api/generate-video', {
+          const res = await fetchWithTimeout('/api/generate-video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, withVoiceover, targetLang, gender, speed, pitch })
-          });
+          }, 50000);
           const data = await res.json();
 
           if (res.ok && data.frames && data.frames.length > 0) {
+            updateTypingLoader('Compiling final 4-scene video...');
             const isWatermarked = !hasPlan('video');
             const videoUrl = await renderCinematicVideoFromFrames(
               data.frames,
@@ -2162,20 +2194,20 @@
         }
 
         if (mode === 'tts' || mode === 'dubbing') {
-          const res = await fetch('/api/generate-audio', {
+          const res = await fetchWithTimeout('/api/generate-audio', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: prompt, targetLang, gender, speed, pitch, mode })
-          });
+          }, 30000);
           const data = await res.json();
           removeTypingLoader();
 
           if (res.ok && data.audioBase64) {
             await consumeQuotaOrBonus('audio');
-            const genderLabel = gender === 'male' ? 'Male Neural Voice' : 'Female Neural Voice';
+            const genderLabel = gender === 'male' ? 'Male Native Voice' : 'Female Native Voice';
             const pitchLabel = pitch === 'default' ? 'Normal Pitch' : (pitch === 'deep' ? 'Deep Pitch' : 'Bright Pitch');
             appendMessage(
-              `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated .MP3 Audio'} (${genderLabel} • ${speed}x • ${pitchLabel})\n${data.scriptUsed}`,
+              `### ${mode === 'dubbing' ? 'Dubbed Voiceover' : 'Generated Voiceover'} (${genderLabel} • ${speed}x • ${pitchLabel})\n${data.scriptUsed}`,
               false,
               data.scriptUsed,
               { audioUrl: data.audioBase64, srtScript: data.scriptUsed }
@@ -2186,7 +2218,7 @@
           return;
         }
 
-        const res = await fetch('/api/generate', {
+        const res = await fetchWithTimeout('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2197,7 +2229,7 @@
             fileData: attachedFile ? attachedFile.data : null,
             fileMime: attachedFile ? attachedFile.mime : null
           })
-        });
+        }, 30000);
 
         const data = await res.json();
         removeTypingLoader();
@@ -2214,9 +2246,15 @@
         } else {
           appendMessage(`Error: ${data.error || 'Something went wrong.'}`, false);
         }
-      } catch {
+      } catch (err) {
         removeTypingLoader();
-        appendMessage('Network Error: Could not reach the server.', false);
+        const isTimeout = err && err.name === 'AbortError';
+        appendMessage(
+          isTimeout
+            ? 'Request timed out because the AI engine was busy. Please tap again!'
+            : 'Network Error: Could not reach the server.',
+          false
+        );
       } finally {
         sendBtn.disabled = false;
         input.focus();
@@ -2228,7 +2266,7 @@
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       document.getElementById('chat-box').innerHTML = `
         <div class="message ai-msg">
-          <p><strong>Chat Cleared!</strong> Ready for your next Full Viral Reel Pack, Talking AI Video, HD Thumbnail, or .MP3 voiceover.</p>
+          <p><strong>Chat Cleared!</strong> Ready for your next Full Viral Reel Pack, Talking AI Video, HD Thumbnail, or voiceover.</p>
         </div>
       `;
     }

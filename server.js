@@ -68,11 +68,18 @@ const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
 const TTS_MODELS = ['gemini-2.5-flash-preview-tts'];
 const memoryUsers = {};
 
-// Gemini Native Expressive Voices (Aoede/Kore = Female, Puck/Charon = Male)
 const GEMINI_VOICES = {
   female: 'Aoede',
   male: 'Puck'
 };
+
+function withTimeout(promise, ms, label = 'Request') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
@@ -242,7 +249,6 @@ async function rewardReferrerIfValid(refCode, newEmail) {
   }
 }
 
-// Convert Raw PCM (24kHz 16-bit mono) from Gemini Native TTS into Playable WAV Buffer
 function pcmToWavBuffer(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
   const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
   const blockAlign = (numChannels * bitsPerSample) / 8;
@@ -266,16 +272,14 @@ function pcmToWavBuffer(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerS
   return Buffer.concat([header, pcmBuffer]);
 }
 
-// Natural West Bengal (Kolkata) Spoken Script Optimizer
 async function cleanScriptForSpeech(rawText, targetLang = 'bn', gender = 'female', mode = 'tts') {
   let finalScript = String(rawText || '').trim();
   const langRules = {
-    bn: `Rewrite or transliterate the text below into 100% authentic, natural, everyday spoken Kolkata Bengali (পশ্চিমবঙ্গের একদম স্বাভাবিক ও ফ্লুয়েন্ট কথ্য বাংলা — যেমন মানুষ বন্ধুবান্ধব বা দর্শকদের সাথে কথা বলে) for a ${gender} speaker.
+    bn: `Rewrite or transliterate the text below into 100% authentic, natural, everyday spoken Kolkata Bengali (পশ্চিমবঙ্গের প্রমিত চলিত বাংলা) for a ${gender} speaker.
 STRICT RULES:
-1. Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের চলিত ভাষা — যেমন: এসেছি, গিয়েছি, করছি, বলছি, দেখুন, দারুণ, জল, বিষয়টা; কখনোই বাংলাদেশি আঞ্চলিক বা বাঙাল শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
-2. Write common English loanwords smoothly in Bengali script so a Bengali speaker reads them naturally (e.g., "ভিডিও", "সাবস্ক্রাইব", "চ্যানেল", "এআই", "রাত দুটো").
-3. Use natural conversational punctuation (commas, dari ।, exclamation !) so the voice flows fluently like a native Bengali creator from Kolkata, NOT like a textbook or foreigner.
-4. Output ONLY the clean spoken Bengali text without any labels or markdown.`,
+1. Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের চলিত ভাষা — যেমন: এসেছি, গিয়েছি, করছি, বলছি, দেখুন, দারুণ, জল, বিষয়টা; কখনোই বাংলাদেশি আঞ্চলিক শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
+2. Write common English loanwords smoothly in Bengali script (e.g., "ভিডিও", "সাবস্ক্রাইব", "চ্যানেল", "এআই", "রাত দুটো").
+3. Use natural conversational punctuation (commas, dari ।, exclamation !). Output ONLY the clean spoken Bengali text without any labels or markdown.`,
     hi: `Rewrite this text into natural, fluent spoken Indian Hindi (हिन्दी) for a ${gender} speaker with conversational pauses and zero markdown. Output ONLY the clean spoken text.`,
     en: `Rewrite this script into natural, fluent spoken Indian English for a ${gender} speaker with smooth conversational pauses. Output ONLY the clean spoken text.`
   };
@@ -287,10 +291,14 @@ STRICT RULES:
 
   for (const modelName of MODELS) {
     try {
-      const aiRes = await ai.models.generateContent({
-        model: modelName,
-        contents: `${rule}\n\n${taskPrefix}${finalScript}`
-      });
+      const aiRes = await withTimeout(
+        ai.models.generateContent({
+          model: modelName,
+          contents: `${rule}\n\n${taskPrefix}${finalScript}`
+        }),
+        9000,
+        'Script Cleaner'
+      );
       if (aiRes.text && aiRes.text.trim()) {
         return aiRes.text.trim().replace(/[*#`_]/g, '');
       }
@@ -299,7 +307,6 @@ STRICT RULES:
   return finalScript.replace(/[*#`_]/g, '');
 }
 
-// Native Fluent Bengali/Hindi/English Audio Synthesizer via Gemini 2.5 Native TTS
 async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
   const voiceName = GEMINI_VOICES[gender] || GEMINI_VOICES.female;
   const speedNum = parseFloat(speed) || 1.0;
@@ -318,20 +325,24 @@ async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'fema
     ? `Speak in natural, native Indian Hindi accent ${paceNote} with a ${toneNote} voice.`
     : `Speak in natural, fluent Indian English accent ${paceNote} with a ${toneNote} voice.`;
 
-  const promptForTts = `${accentDirective}\nRead the following text aloud naturally:\n\n"${String(scriptText).slice(0, 2200)}"`;
+  const promptForTts = `${accentDirective}\nRead the following text aloud naturally:\n\n"${String(scriptText).slice(0, 1500)}"`;
 
-  const response = await ai.models.generateContent({
-    model: TTS_MODELS[0],
-    contents: [{ parts: [{ text: promptForTts }] }],
-    config: {
-      responseModalities: ['AUDIO'],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: { voiceName }
+  const response = await withTimeout(
+    ai.models.generateContent({
+      model: TTS_MODELS[0],
+      contents: [{ parts: [{ text: promptForTts }] }],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName }
+          }
         }
       }
-    }
-  });
+    }),
+    15000,
+    'Native TTS'
+  );
 
   const inlinePart = response?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
   if (!inlinePart) {
@@ -749,14 +760,14 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-async function fetchImageBase64(promptText, width, height, seed, retries = 2) {
-  const safePrompt = String(promptText || 'cinematic scene').slice(0, 220);
+async function fetchImageBase64(promptText, width, height, seed, retries = 1) {
+  const safePrompt = String(promptText || 'cinematic scene').slice(0, 200);
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
+      const timer = setTimeout(() => controller.abort(), 9000);
       const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timer);
 
@@ -767,7 +778,7 @@ async function fetchImageBase64(promptText, width, height, seed, retries = 2) {
         }
       }
     } catch {}
-    await new Promise(r => setTimeout(r, 700));
+    await new Promise(r => setTimeout(r, 400));
   }
   throw new Error('Image engine busy');
 }
@@ -776,7 +787,7 @@ async function fetchFramesSafely(scenes, width, height, baseSeed) {
   const frames = [];
   for (let i = 0; i < 4; i++) {
     try {
-      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1, 2);
+      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1, 1);
       frames.push(frame);
     } catch {
       if (frames.length > 0) {
@@ -803,10 +814,14 @@ app.post('/api/generate-image', async (req, res) => {
 
     let enhancedPrompt = String(prompt).trim();
     try {
-      const enhanceRes = await ai.models.generateContent({
-        model: MODELS[0],
-        contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${enhancedPrompt}"`
-      });
+      const enhanceRes = await withTimeout(
+        ai.models.generateContent({
+          model: MODELS[0],
+          contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${enhancedPrompt}"`
+        }),
+        8000,
+        'Image Enhance'
+      );
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
     } catch {}
 
@@ -857,12 +872,16 @@ app.post('/api/generate-video', async (req, res) => {
     let narrationScript = cleanPrompt;
 
     try {
-      const planRes = await ai.models.generateContent({
-        model: MODELS[0],
-        contents: `You are an elite AI Film Director & Short-Form Video Creator. Create a 4-shot continuous visual storyboard and an 8-second spoken voiceover narration for: "${cleanPrompt}" in "${style}" visual style. Use natural West Bengal Kolkata Bengali if language is Bengali (never Bangladeshi dialect).
+      const planRes = await withTimeout(
+        ai.models.generateContent({
+          model: MODELS[0],
+          contents: `You are an elite AI Film Director & Short-Form Video Creator. Create a 4-shot continuous visual storyboard and an 8-second spoken voiceover narration for: "${cleanPrompt}" in "${style}" visual style. Use natural West Bengal Kolkata Bengali if language is Bengali (never Bangladeshi dialect).
 Return ONLY valid JSON (no markdown backticks):
 {"scenes":["shot 1 English prompt","shot 2 English prompt","shot 3 English prompt","shot 4 English prompt"],"sceneCaptions":["short 4-6 word subtitle 1 in ${voiceLangLabel}","short 4-6 word subtitle 2 in ${voiceLangLabel}","short 4-6 word subtitle 3 in ${voiceLangLabel}","short 4-6 word subtitle 4 in ${voiceLangLabel}"],"narration":"An engaging 18 to 24 word spoken voiceover narration in ${voiceLangLabel} matching the 4 scenes","caption":"One punchy overall cinematic title in ${voiceLangLabel}"}`
-      });
+        }),
+        9000,
+        'Video Plan'
+      );
       const cleaned = (planRes.text || '').replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleaned);
       if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 4) {
@@ -884,7 +903,7 @@ Return ONLY valid JSON (no markdown backticks):
           narrationScript = cleanNarration;
           return synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
         })().catch((err) => {
-          console.error('Video voiceover error:', err);
+          console.error('Video voiceover error:', err.message);
           return null;
         })
       : Promise.resolve(null);
@@ -941,9 +960,10 @@ app.post('/api/viral-reel-pack', async (req, res) => {
     };
 
     try {
-      const aiRes = await ai.models.generateContent({
-        model: MODELS[0],
-        contents: `You are an elite Viral Reels & Shorts Producer from Kolkata, West Bengal. Create a complete Viral Reel Pack for topic: "${cleanPrompt}". Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের প্রমিত চলিত বাংলা, never Bangladeshi dialect).
+      const aiRes = await withTimeout(
+        ai.models.generateContent({
+          model: MODELS[0],
+          contents: `You are an elite Viral Reels & Shorts Producer from Kolkata, West Bengal. Create a complete Viral Reel Pack for topic: "${cleanPrompt}". Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের প্রমিত চলিত বাংলা, never Bangladeshi dialect).
 Return ONLY valid JSON (no markdown backticks):
 {
   "hook": "1 explosive 3-second scroll-stopper hook in ${language}",
@@ -953,7 +973,10 @@ Return ONLY valid JSON (no markdown backticks):
   "sceneCaptions": ["short subtitle 1 in ${voiceLangLabel}", "short subtitle 2 in ${voiceLangLabel}", "short subtitle 3 in ${voiceLangLabel}", "short subtitle 4 in ${voiceLangLabel}"],
   "title": "Short title in ${voiceLangLabel}"
 }`
-      });
+        }),
+        9000,
+        'Reel Pack Plan'
+      );
       const cleaned = (aiRes.text || '').replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(cleaned);
       packData = { ...packData, ...parsed };
@@ -971,14 +994,11 @@ Return ONLY valid JSON (no markdown backticks):
       `${packData.scenes[3] || cleanPrompt}, ${style}`
     ];
 
-    const cleanNarration = await cleanScriptForSpeech(packData.narration, targetLang, gender, 'tts');
-    packData.narration = cleanNarration;
-
     const baseSeed = Math.floor(Math.random() * 900000);
     const [frames, voiceResult] = await Promise.all([
       fetchFramesSafely(styledScenes, width, height, baseSeed),
-      synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch).catch((err) => {
-        console.error('Reel pack voice error:', err);
+      synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch((err) => {
+        console.error('Reel pack voice error:', err.message);
         return null;
       })
     ]);
@@ -1133,14 +1153,18 @@ Respond in ${language} (if the user writes in pure English, reply in clear Engli
 
   for (const modelName of MODELS) {
     try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents,
-        config: { systemInstruction, temperature: mode === 'talk' ? 0.65 : 0.75 }
-      });
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: modelName,
+          contents,
+          config: { systemInstruction, temperature: mode === 'talk' ? 0.65 : 0.75 }
+        }),
+        14000,
+        'Text Gen'
+      );
       return res.json({ reply: response.text });
     } catch (error) {
-      console.warn(`${modelName} failed (${error.status || 'Error'}), trying fallback...`);
+      console.warn(`${modelName} failed (${error.status || error.message || 'Error'}), trying fallback...`);
     }
   }
 
