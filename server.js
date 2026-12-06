@@ -7,7 +7,6 @@ const { initializeApp, cert, getApps } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const { getAuth } = require('firebase-admin/auth');
 const Razorpay = require('razorpay');
-const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
@@ -66,12 +65,13 @@ const DEVELOPER_VIP_KEYS = {
 };
 
 const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const TTS_MODELS = ['gemini-2.5-flash-preview-tts'];
 const memoryUsers = {};
 
-const NEURAL_VOICES = {
-  bn: { female: 'bn-IN-TanishaaNeural', male: 'bn-IN-BashkarNeural' },
-  hi: { female: 'hi-IN-SwaraNeural', male: 'hi-IN-MadhurNeural' },
-  en: { female: 'en-IN-NeerjaNeural', male: 'en-IN-PrabhatNeural' }
+// Gemini Native Expressive Voices (Aoede/Kore = Female, Puck/Charon = Male)
+const GEMINI_VOICES = {
+  female: 'Aoede',
+  male: 'Puck'
 };
 
 function normalizeEmail(email) {
@@ -242,24 +242,48 @@ async function rewardReferrerIfValid(refCode, newEmail) {
   }
 }
 
-// Phonetic Script Cleaner for Crystal-Clear Neural Voice Pronunciation
+// Convert Raw PCM (24kHz 16-bit mono) from Gemini Native TTS into Playable WAV Buffer
+function pcmToWavBuffer(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataSize = pcmBuffer.length;
+  const header = Buffer.alloc(44);
+
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+// Natural West Bengal (Kolkata) Spoken Script Optimizer
 async function cleanScriptForSpeech(rawText, targetLang = 'bn', gender = 'female', mode = 'tts') {
   let finalScript = String(rawText || '').trim();
   const langRules = {
-    bn: `Convert this text into 100% pure, natural spoken Bengali script (বাংলা লিপি) for a ${gender} voiceover.
-CRITICAL PRONUNCIATION RULES:
-1. Transliterate ALL English words, brand names, and numbers into natural phonetic Bengali spelling so a Bengali TTS engine reads them smoothly (e.g., write "ভিডিও" instead of "Video", "সাবস্ক্রাইব" instead of "Subscribe", "হুকমাস্টার এআই" instead of "HookMaster AI", "দুটো" instead of "2 AM").
-2. Keep 0 English letters (A-Z) in the output if the language is Bengali.
-3. Add natural commas (,) and dari (।) for realistic human breathing pauses.
+    bn: `Rewrite or transliterate the text below into 100% authentic, natural, everyday spoken Kolkata Bengali (পশ্চিমবঙ্গের একদম স্বাভাবিক ও ফ্লুয়েন্ট কথ্য বাংলা — যেমন মানুষ বন্ধুবান্ধব বা দর্শকদের সাথে কথা বলে) for a ${gender} speaker.
+STRICT RULES:
+1. Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের চলিত ভাষা — যেমন: এসেছি, গিয়েছি, করছি, বলছি, দেখুন, দারুণ, জল, বিষয়টা; কখনোই বাংলাদেশি আঞ্চলিক বা বাঙাল শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
+2. Write common English loanwords smoothly in Bengali script so a Bengali speaker reads them naturally (e.g., "ভিডিও", "সাবস্ক্রাইব", "চ্যানেল", "এআই", "রাত দুটো").
+3. Use natural conversational punctuation (commas, dari ।, exclamation !) so the voice flows fluently like a native Bengali creator from Kolkata, NOT like a textbook or foreigner.
 4. Output ONLY the clean spoken Bengali text without any labels or markdown.`,
-    hi: `Convert this text into 100% pure, natural spoken Hindi Devanagari script (हिन्दी) for a ${gender} voiceover. Transliterate all English words and numbers into phonetic Hindi (e.g., "वीडियो", "सब्सक्राइब") with zero English letters (A-Z). Add commas and purna viram (।) for natural pauses. Output ONLY the clean spoken text.`,
-    en: `Rewrite this script into crystal-clear, natural spoken Indian English for a ${gender} voiceover. Expand abbreviations and numbers into spoken words (e.g., "2 AM" -> "two A M", "AI" -> "A I"). Add commas for smooth breathing pauses. Output ONLY the clean spoken text.`
+    hi: `Rewrite this text into natural, fluent spoken Indian Hindi (हिन्दी) for a ${gender} speaker with conversational pauses and zero markdown. Output ONLY the clean spoken text.`,
+    en: `Rewrite this script into natural, fluent spoken Indian English for a ${gender} speaker with smooth conversational pauses. Output ONLY the clean spoken text.`
   };
 
   const rule = langRules[targetLang] || langRules.bn;
   const taskPrefix = mode === 'dubbing'
-    ? 'Translate and naturally dub the meaning of the following text:\n\n'
-    : 'Optimize the exact text below for crystal-clear voiceover pronunciation:\n\n';
+    ? 'Translate and naturally dub the meaning of this text into fluent spoken style:\n\n'
+    : 'Make this text sound completely natural and fluent when spoken aloud:\n\n';
 
   for (const modelName of MODELS) {
     try {
@@ -275,43 +299,63 @@ CRITICAL PRONUNCIATION RULES:
   return finalScript.replace(/[*#`_]/g, '');
 }
 
-// Studio-Grade 48kHz 192kbps Neural MP3 Synthesizer
+// Native Fluent Bengali/Hindi/English Audio Synthesizer via Gemini 2.5 Native TTS
 async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
-  const langVoices = NEURAL_VOICES[targetLang] || NEURAL_VOICES.bn;
-  const voiceName = langVoices[gender] || langVoices.female;
+  const voiceName = GEMINI_VOICES[gender] || GEMINI_VOICES.female;
+  const speedNum = parseFloat(speed) || 1.0;
 
-  const rateMap = {
-    '0.75': '-25%',
-    '0.9': '-10%',
-    '1.0': '+0%',
-    '1.15': '+15%',
-    '1.25': '+25%',
-    '1.4': '+40%'
-  };
-  const pitchMap = {
-    deep: '-5Hz',
-    default: '+0Hz',
-    bright: '+5Hz'
-  };
+  let paceNote = 'at a natural, fluent, everyday conversational pace';
+  if (speedNum <= 0.8) paceNote = 'slowly, calmly, and clearly';
+  else if (speedNum >= 1.2) paceNote = 'energetically and briskly';
 
-  const tts = new MsEdgeTTS();
-  await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_48KHZ_192KBITRATE_MONO_MP3);
+  let toneNote = 'warm, authentic, and expressive';
+  if (pitch === 'deep') toneNote = 'deep, calm, and resonant';
+  else if (pitch === 'bright') toneNote = 'bright, lively, and upbeat';
 
-  const { audioStream } = tts.toStream(String(scriptText).slice(0, 2200), {
-    rate: rateMap[String(speed)] || '+0%',
-    pitch: pitchMap[pitch] || '+0Hz'
+  const accentDirective = targetLang === 'bn'
+    ? `Speak in 100% authentic, native West Bengal (Kolkata) Bengali accent and rhythm — exactly like a native Bengali speaker from Kolkata talking naturally, NOT like a foreigner or non-Bengali speaker. Speak ${paceNote} with a ${toneNote} voice.`
+    : targetLang === 'hi'
+    ? `Speak in natural, native Indian Hindi accent ${paceNote} with a ${toneNote} voice.`
+    : `Speak in natural, fluent Indian English accent ${paceNote} with a ${toneNote} voice.`;
+
+  const promptForTts = `${accentDirective}\nRead the following text aloud naturally:\n\n"${String(scriptText).slice(0, 2200)}"`;
+
+  const response = await ai.models.generateContent({
+    model: TTS_MODELS[0],
+    contents: [{ parts: [{ text: promptForTts }] }],
+    config: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName }
+        }
+      }
+    }
   });
 
-  const chunks = [];
-  for await (const chunk of audioStream) chunks.push(chunk);
-  const mp3Buffer = Buffer.concat(chunks);
+  const inlinePart = response?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
+  if (!inlinePart) {
+    throw new Error('Native TTS returned no audio data');
+  }
+
+  const rawBuf = Buffer.from(inlinePart.inlineData.data, 'base64');
+  const mime = inlinePart.inlineData.mimeType || '';
+
+  if (mime.includes('wav') || mime.includes('mp3') || mime.includes('mpeg')) {
+    const outMime = mime.includes('mp3') || mime.includes('mpeg') ? 'audio/mp3' : 'audio/wav';
+    return {
+      audioBase64: `data:${outMime};base64,${rawBuf.toString('base64')}`,
+      voiceName
+    };
+  }
+
+  const wavBuf = pcmToWavBuffer(rawBuf, 24000, 1, 16);
   return {
-    audioBase64: `data:audio/mp3;base64,${mp3Buffer.toString('base64')}`,
+    audioBase64: `data:audio/wav;base64,${wavBuf.toString('base64')}`,
     voiceName
   };
 }
 
-// Health & DB Check Route
 app.get('/api/health', async (req, res) => {
   const dbConfigured = Boolean(FIREBASE_DB_URL);
   const adminSdkActive = Boolean(adminDb);
@@ -342,7 +386,6 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// Auth Routes
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, password, refCode = '' } = req.body || {};
@@ -416,7 +459,6 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Direct Gmail / Google Sign-In Route
 app.post(['/api/google-login', '/api/social-login'], async (req, res) => {
   try {
     const { idToken, refCode = '' } = req.body || {};
@@ -476,7 +518,6 @@ app.post('/api/user-status', async (req, res) => {
   }
 });
 
-// Daily Streak Check-In & Bonus Credit Route
 app.post('/api/daily-checkin', async (req, res) => {
   try {
     const { email } = req.body || {};
@@ -514,7 +555,6 @@ app.post('/api/daily-checkin', async (req, res) => {
   }
 });
 
-// Consume 1 Bonus Credit Route
 app.post('/api/use-bonus', async (req, res) => {
   try {
     const { email } = req.body || {};
@@ -534,7 +574,6 @@ app.post('/api/use-bonus', async (req, res) => {
   }
 });
 
-// Cloud History Sync Route
 app.post('/api/save-history', async (req, res) => {
   try {
     const { email, item } = req.body || {};
@@ -563,7 +602,6 @@ app.post('/api/save-history', async (req, res) => {
   }
 });
 
-// STEP 1: Create Razorpay Order
 app.post('/api/create-order', async (req, res) => {
   try {
     if (!razorpay) {
@@ -603,7 +641,6 @@ app.post('/api/create-order', async (req, res) => {
   }
 });
 
-// STEP 3: Verify Razorpay Payment Signature
 app.post('/api/verify-payment', async (req, res) => {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, email } = req.body || {};
@@ -662,7 +699,6 @@ app.post('/api/verify-payment', async (req, res) => {
   }
 });
 
-// Developer Secret VIP Key Activation
 app.post('/api/verify-key', async (req, res) => {
   try {
     const { key, email } = req.body || {};
@@ -713,7 +749,6 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-// Safe Image Fetcher with Retry & Timeout
 async function fetchImageBase64(promptText, width, height, seed, retries = 2) {
   const safePrompt = String(promptText || 'cinematic scene').slice(0, 220);
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
@@ -737,7 +772,6 @@ async function fetchImageBase64(promptText, width, height, seed, retries = 2) {
   throw new Error('Image engine busy');
 }
 
-// Sequential Frame Generator with Fallback (Prevents Rate-Limit Crashes)
 async function fetchFramesSafely(scenes, width, height, baseSeed) {
   const frames = [];
   for (let i = 0; i < 4; i++) {
@@ -785,7 +819,6 @@ app.post('/api/generate-image', async (req, res) => {
   }
 });
 
-// 4-Scene Video + Optional Auto Neural Voiceover
 app.post('/api/generate-video', async (req, res) => {
   try {
     const {
@@ -810,7 +843,7 @@ app.post('/api/generate-video', async (req, res) => {
     if (aspectRatio === '9:16') { width = 720; height = 1280; }
     if (aspectRatio === '1:1') { width = 960; height = 960; }
 
-    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
+    const langNames = { bn: 'West Bengal Standard Bengali (পশ্চিমবঙ্গের প্রমিত বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
     const voiceLangLabel = langNames[targetLang] || language;
 
     let scenes = [
@@ -826,7 +859,7 @@ app.post('/api/generate-video', async (req, res) => {
     try {
       const planRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `You are an elite AI Film Director & Short-Form Video Creator. Create a 4-shot continuous visual storyboard and an 8-second spoken voiceover narration for: "${cleanPrompt}" in "${style}" visual style.
+        contents: `You are an elite AI Film Director & Short-Form Video Creator. Create a 4-shot continuous visual storyboard and an 8-second spoken voiceover narration for: "${cleanPrompt}" in "${style}" visual style. Use natural West Bengal Kolkata Bengali if language is Bengali (never Bangladeshi dialect).
 Return ONLY valid JSON (no markdown backticks):
 {"scenes":["shot 1 English prompt","shot 2 English prompt","shot 3 English prompt","shot 4 English prompt"],"sceneCaptions":["short 4-6 word subtitle 1 in ${voiceLangLabel}","short 4-6 word subtitle 2 in ${voiceLangLabel}","short 4-6 word subtitle 3 in ${voiceLangLabel}","short 4-6 word subtitle 4 in ${voiceLangLabel}"],"narration":"An engaging 18 to 24 word spoken voiceover narration in ${voiceLangLabel} matching the 4 scenes","caption":"One punchy overall cinematic title in ${voiceLangLabel}"}`
       });
@@ -850,7 +883,10 @@ Return ONLY valid JSON (no markdown backticks):
           const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
           narrationScript = cleanNarration;
           return synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
-        })().catch(() => null)
+        })().catch((err) => {
+          console.error('Video voiceover error:', err);
+          return null;
+        })
       : Promise.resolve(null);
 
     const [frames, voiceResult] = await Promise.all([framePromises, voicePromise]);
@@ -869,7 +905,6 @@ Return ONLY valid JSON (no markdown backticks):
   }
 });
 
-// One-Click Full Viral Reel Pack (Script + Voiceover + 4-Scene Video)
 app.post('/api/viral-reel-pack', async (req, res) => {
   try {
     const {
@@ -888,13 +923,13 @@ app.post('/api/viral-reel-pack', async (req, res) => {
     }
 
     const cleanPrompt = String(prompt).trim();
-    const langNames = { bn: 'Bengali (বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
+    const langNames = { bn: 'West Bengal Standard Bengali (পশ্চিমবঙ্গের প্রমিত বাংলা)', hi: 'Hindi (हिन्दी)', en: 'English' };
     const voiceLangLabel = langNames[targetLang] || language;
 
     let packData = {
-      hook: `Stop scrolling! Here is the truth about ${cleanPrompt}...`,
-      captionText: `${cleanPrompt} — Watch till the end! #viral #trending #hookmasterai`,
-      narration: `আজ আমরা জানব ${cleanPrompt} সম্পর্কে এমন একটি গোপন রহস্য যা খুব কম মানুষই জানে!`,
+      hook: `এক মুহূর্ত থামুন! ${cleanPrompt} নিয়ে আসল সত্যিটা আজ জেনে নিন...`,
+      captionText: `${cleanPrompt} — শেষ পর্যন্ত দেখুন! #viral #trending #hookmasterai`,
+      narration: `আজ আমরা জানব ${cleanPrompt} সম্পর্কে এমন একটি গোপন কথা, যা খুব কম মানুষই জানেন!`,
       scenes: [
         `mysterious haunted old house at 2 AM night, ${style}, dramatic hook shot, 8k`,
         `eerie glowing window inside old mansion at night, ${style}, cinematic lighting, 8k`,
@@ -908,7 +943,7 @@ app.post('/api/viral-reel-pack', async (req, res) => {
     try {
       const aiRes = await ai.models.generateContent({
         model: MODELS[0],
-        contents: `You are an elite Viral Reels & Shorts Producer. Create a complete Viral Reel Pack for topic: "${cleanPrompt}".
+        contents: `You are an elite Viral Reels & Shorts Producer from Kolkata, West Bengal. Create a complete Viral Reel Pack for topic: "${cleanPrompt}". Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের প্রমিত চলিত বাংলা, never Bangladeshi dialect).
 Return ONLY valid JSON (no markdown backticks):
 {
   "hook": "1 explosive 3-second scroll-stopper hook in ${language}",
@@ -942,7 +977,10 @@ Return ONLY valid JSON (no markdown backticks):
     const baseSeed = Math.floor(Math.random() * 900000);
     const [frames, voiceResult] = await Promise.all([
       fetchFramesSafely(styledScenes, width, height, baseSeed),
-      synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch).catch(() => null)
+      synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch).catch((err) => {
+        console.error('Reel pack voice error:', err);
+        return null;
+      })
     ]);
 
     const markdownSummary = `### 1. Explosive 3-Second Viral Hook\n${packData.hook}\n\n### 2. Spoken Voiceover Script (${voiceLangLabel})\n${packData.narration}\n\n### 3. Ready-to-Post Caption & Hashtags\n${packData.captionText}`;
@@ -991,7 +1029,7 @@ app.post('/api/generate-audio', async (req, res) => {
     });
   } catch (err) {
     console.error('TTS Error:', err);
-    return res.status(500).json({ error: 'Voice engine failed to generate MP3. Please try again.' });
+    return res.status(500).json({ error: 'Voice engine failed to generate audio. Please try again.' });
   }
 });
 
@@ -1015,9 +1053,9 @@ app.post('/api/generate', async (req, res) => {
     systemInstruction = `
 You are "HookMaster AI", having a natural live voice conversation with the user.
 Give ONE clear, helpful, natural spoken response (2 to 3 crisp sentences).
-CRITICAL PRONUNCIATION RULE:
-- If responding in Bengali or Mix, write ALL English words and numbers in pure phonetic Bengali script (e.g., write "ভিডিও" instead of "Video", "এআই" instead of "AI", "ক্রেডিট" instead of "Credit") with ZERO English letters (A-Z) so the Bengali voice reads it smoothly.
-- If responding in Hindi, write everything in pure Devanagari script with zero English letters.
+CRITICAL WEST BENGAL BENGALI PRONUNCIATION RULE:
+- If responding in Bengali or Mix, always use authentic West Bengal (Kolkata) standard colloquial Bengali (পশ্চিমবঙ্গের চলিত বাংলা — যেমন: এসেছি, গিয়েছি, করছি, দারুণ, জল; কখনোই বাংলাদেশি আঞ্চলিক বা বাঙাল শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
+- Write common English words in natural Bengali script (e.g., "ভিডিও", "এআই", "ক্রেডিট") so the voice reads them smoothly.
 - Do NOT use markdown symbols like **, ###, or bullet points. Use commas and dari (।) for natural pauses. Respond in ${language}.
 `;
   } else if (mode === 'file') {
@@ -1081,7 +1119,7 @@ Craft ONE single, highest-performing viral package in ${language}:
     systemInstruction = `
 You are "HookMaster AI", an elite AI assistant and growth mentor.
 Deliver ONE single, comprehensive, well-structured, best-in-class answer that directly solves the user's request without filler.
-Respond in ${language} (if the user writes in pure English, reply in clear English). Format cleanly with ### headings and bullet points.
+Respond in ${language} (if the user writes in pure English, reply in clear English; if Bengali, use standard West Bengal Bengali). Format cleanly with ### headings and bullet points.
 `;
   }
 
