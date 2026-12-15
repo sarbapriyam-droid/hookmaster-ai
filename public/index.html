@@ -572,7 +572,7 @@
     <div class="message ai-msg">
       <p><strong>Welcome to HookMaster AI Studio!</strong></p>
       <p style="margin-top:5px; color: var(--text-muted);">
-        All-in-One AI Workspace: <strong>Full Viral Reel Pack</strong> (Hook + Voice + 4-Scene Talking Video), <strong>AI Image & Thumbnail Text Editor</strong> (3/day free), <strong>Neural .MP3 Audio, Speed/Pitch & .SRT Captions</strong> (1/day free), <strong>Talk with AI</strong> (10 turns free), and <strong>Cloud Sync + Daily Streak Bonus</strong>.
+        All-in-One AI Workspace: <strong>Full Viral Reel Pack</strong> (Hook + Voice + 4-Scene Talking Video), <strong>AI Image & Thumbnail Text Editor</strong> (3/day free), <strong>Neural Audio, Speed/Pitch & .SRT Captions</strong> (1/day free), <strong>Talk with AI</strong> (10 turns free), and <strong>Cloud Sync + Daily Streak Bonus</strong>.
       </p>
     </div>
   </div>
@@ -595,8 +595,8 @@
             <option value="reelpack">Mode: Full Viral Reel Pack</option>
             <option value="video">Mode: AI Video (4-Scene)</option>
             <option value="image">Mode: AI Image + Thumb</option>
-            <option value="tts">Mode: Audio (.MP3 + .SRT)</option>
-            <option value="dubbing">Mode: AI Dubbing (.MP3)</option>
+            <option value="tts">Mode: Audio (.WAV + .SRT)</option>
+            <option value="dubbing">Mode: AI Dubbing</option>
             <option value="talk">Mode: Talk with AI</option>
             <option value="file">Mode: PDF / Img Analyzer</option>
             <option value="generate">Mode: Viral Hooks</option>
@@ -722,7 +722,7 @@
     <div class="modal-card">
       <button class="modal-close" onclick="closeBonusModal()">&times;</button>
       <div class="modal-title" style="color: #d8b4fe;">Daily Streak & Referral Rewards</div>
-      <p class="modal-desc">Earn free extra credits every day! Each Bonus Credit unlocks 1 extra AI Image, .MP3 Audio, or Talking Video when your daily free quota runs out.</p>
+      <p class="modal-desc">Earn free extra credits every day! Each Bonus Credit unlocks 1 extra AI Image, Audio, or Talking Video when your daily free quota runs out.</p>
 
       <div class="bonus-card">
         <div class="bonus-stat-row">
@@ -813,7 +813,7 @@
         <div class="plan-card">
           <div class="plan-info">
             <h4>3. Audio & Dubbing Pass — ₹139 / Year</h4>
-            <p>Unlimited Neural .MP3 TTS, .SRT Subtitles, Speed/Pitch & Talk with AI (Free: 1 .mp3 + 10 voice turns/day)</p>
+            <p>Unlimited Neural Voiceovers, .SRT Subtitles, Speed/Pitch & Talk with AI (Free: 1 audio + 10 voice turns/day)</p>
           </div>
           <button id="buy-audio" class="plan-buy-btn" onclick="startDirectPayment('audio')">Buy ₹139</button>
         </div>
@@ -1003,7 +1003,7 @@
         badge.textContent = hasPlan('image') ? 'IMAGE PRO' : `Img: ${Math.max(0, LIMITS.image - usage.image)}/${LIMITS.image}`;
         badge.classList.toggle('pro-active', hasPlan('image'));
       } else if (mode === 'tts' || mode === 'dubbing') {
-        badge.textContent = hasPlan('audio') ? 'AUDIO PRO' : `MP3: ${Math.max(0, LIMITS.audio - usage.audio)}/${LIMITS.audio}`;
+        badge.textContent = hasPlan('audio') ? 'AUDIO PRO' : `Audio: ${Math.max(0, LIMITS.audio - usage.audio)}/${LIMITS.audio}`;
         badge.classList.toggle('pro-active', hasPlan('audio'));
       } else if (mode === 'talk') {
         badge.textContent = hasPlan('audio') ? 'TALK PRO' : `Talk: ${Math.max(0, LIMITS.talk - usage.talk)}/${LIMITS.talk}`;
@@ -1419,7 +1419,7 @@
     function shareApp() {
       const refCode = currentUser?.referralCode ? `?ref=${currentUser.referralCode}` : '';
       const shareUrl = `${window.location.origin}/${refCode}`;
-      const shareText = "Check out HookMaster AI Studio! Talking AI Videos, Viral Reel Packs, HD Images & .MP3 Dubbing: " + shareUrl;
+      const shareText = "Check out HookMaster AI Studio! Talking AI Videos, Viral Reel Packs, HD Images & AI Dubbing: " + shareUrl;
       if (navigator.share) {
         navigator.share({ title: 'HookMaster AI', text: shareText, url: shareUrl }).catch(() => {});
       } else {
@@ -1469,15 +1469,15 @@
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
       } else if (mode === 'tts') {
-        input.placeholder = 'Enter text/script to convert into .MP3 + .SRT captions...';
-        sendBtn.textContent = 'Make .MP3';
+        input.placeholder = 'Enter text/script to convert into audio + .SRT captions...';
+        sendBtn.textContent = 'Make Audio';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
         voiceSpeedSelect.style.display = 'inline-block';
         voicePitchSelect.style.display = 'inline-block';
       } else if (mode === 'dubbing') {
-        input.placeholder = 'Enter text/dialogue to dub into selected language (.MP3)...';
-        sendBtn.textContent = 'Dub .MP3';
+        input.placeholder = 'Enter text/dialogue to dub into selected language...';
+        sendBtn.textContent = 'Dub Audio';
         voiceLangSelect.style.display = 'inline-block';
         voiceGenderSelect.style.display = 'inline-block';
         voiceSpeedSelect.style.display = 'inline-block';
@@ -1533,45 +1533,93 @@
       document.getElementById('file-preview-bar').style.display = 'none';
     }
 
-    function loadImageElement(src) {
+    // Browser-side image loader with automatic retry & cache-buster
+    function loadImageElement(src, retries = 2) {
       return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
+        let attempts = 0;
+        function tryLoad(url) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => {
+            attempts++;
+            if (attempts <= retries) {
+              const sep = url.includes('?') ? '&' : '?';
+              setTimeout(() => tryLoad(`${url}${sep}retry=${Date.now()}`), 1000);
+            } else {
+              reject(new Error('Image load failed'));
+            }
+          };
+          img.src = url;
+        }
+        tryLoad(src);
       });
     }
 
-    async function applyBottomRightWatermark(imageDataUrl) {
+    async function applyBottomRightWatermark(imageUrl) {
       try {
-        const baseImg = await loadImageElement(imageDataUrl);
+        const baseImg = await loadImageElement(imageUrl, 2);
         const canvas = document.createElement('canvas');
         canvas.width = baseImg.width;
         canvas.height = baseImg.height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(baseImg, 0, 0);
 
-        const logoImg = await loadImageElement('/logo.png');
-        const logoWidth = Math.round(canvas.width * 0.14);
-        const logoHeight = Math.round((logoImg.height / logoImg.width) * logoWidth);
-        const padding = Math.round(canvas.width * 0.025);
-        ctx.save();
-        ctx.globalAlpha = 0.85;
-        ctx.drawImage(logoImg, canvas.width - logoWidth - padding, canvas.height - logoHeight - padding, logoWidth, logoHeight);
-        ctx.restore();
+        try {
+          const logoImg = await loadImageElement('/logo.png', 0);
+          const logoWidth = Math.round(canvas.width * 0.14);
+          const logoHeight = Math.round((logoImg.height / logoImg.width) * logoWidth);
+          const padding = Math.round(canvas.width * 0.025);
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(logoImg, canvas.width - logoWidth - padding, canvas.height - logoHeight - padding, logoWidth, logoHeight);
+          ctx.restore();
+        } catch {}
 
         return canvas.toDataURL('image/png');
       } catch {
-        return imageDataUrl;
+        return imageUrl;
+      }
+    }
+
+    async function downloadDirectImage(url, filename) {
+      try {
+        if (url.startsWith('data:')) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          a.click();
+          return;
+        }
+        const img = await loadImageElement(url, 1);
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = filename;
+        a.click();
+      } catch {
+        window.open(url, '_blank');
       }
     }
 
     async function renderCinematicVideoFromFrames(frameUrls, captionText, addWatermark, sceneCaptions = [], audioBase64 = null) {
-      const images = await Promise.all(frameUrls.map(loadImageElement));
+      const loaded = [];
+      for (const u of frameUrls) {
+        try {
+          loaded.push(await loadImageElement(u, 2));
+        } catch {
+          if (loaded.length > 0) loaded.push(loaded[loaded.length - 1]);
+        }
+      }
+      if (!loaded.length) throw new Error('Could not load video frames');
+      const images = loaded;
+
       let logoImg = null;
       if (addWatermark) {
-        try { logoImg = await loadImageElement('/logo.png'); } catch {}
+        try { logoImg = await loadImageElement('/logo.png', 0); } catch {}
       }
 
       const canvas = document.createElement('canvas');
@@ -1884,6 +1932,7 @@
           const wrap = document.createElement('div');
           wrap.className = 'generated-img-wrap';
           const img = document.createElement('img');
+          img.crossOrigin = 'anonymous';
           img.src = extraMedia.imageUrl;
           wrap.appendChild(img);
           msgDiv.appendChild(wrap);
@@ -1897,11 +1946,10 @@
           thumbBtn.onclick = () => openThumbEditor(extraMedia.imageUrl);
           actionBar.appendChild(thumbBtn);
 
-          const dlBtn = document.createElement('a');
+          const dlBtn = document.createElement('button');
           dlBtn.className = 'download-btn';
-          dlBtn.href = extraMedia.imageUrl;
-          dlBtn.download = `HookMaster_${Date.now()}.png`;
           dlBtn.textContent = extraMedia.isWatermarked ? 'Download Image (Watermarked)' : 'Download Clean HD Image';
+          dlBtn.onclick = () => downloadDirectImage(extraMedia.imageUrl, `HookMaster_${Date.now()}.png`);
           actionBar.appendChild(dlBtn);
           msgDiv.appendChild(actionBar);
         }
@@ -1951,7 +1999,7 @@
           const dlMp3 = document.createElement('a');
           dlMp3.className = 'download-btn';
           dlMp3.href = extraMedia.audioUrl;
-          dlMp3.download = `HookMaster_Audio_${Date.now()}.wav`;
+          dlMp3.download = `HookMaster_Audio_${Date.now()}.mp3`;
           dlMp3.textContent = 'Download Audio File';
           actionBar.appendChild(dlMp3);
           msgDiv.appendChild(actionBar);
@@ -2062,7 +2110,7 @@
         const msgs = {
           chat: 'Daily 20 free chats used! Claim Daily Bonus Credits or upgrade Chat Pro Pass (₹49/yr).',
           image: 'Daily 3 free images used! Claim Daily Bonus Credits or upgrade Image Pro Pass (₹79/yr).',
-          audio: 'Daily 1 free .MP3 audio used! Claim Daily Bonus Credits or upgrade Audio Pass (₹139/yr).',
+          audio: 'Daily 1 free audio used! Claim Daily Bonus Credits or upgrade Audio Pass (₹139/yr).',
           talk: 'Daily 10 free voice turns used! Claim Daily Bonus Credits or upgrade Audio Pass (₹139/yr).',
           video: 'Daily 1 free AI Video used! Claim Daily Bonus Credits or upgrade Video Pass (₹199/yr).'
         };
@@ -2076,9 +2124,10 @@
       sendBtn.disabled = true;
 
       let loaderMsg = '';
-      if (mode === 'reelpack') loaderMsg = 'Building Full Viral Reel Pack (Hook + Kolkata Bengali Voiceover + 4-Scene Video)...';
-      else if (mode === 'video') loaderMsg = 'Rendering 4 cinematic AI scenes & voiceover (~15s)...';
-      else if (mode === 'tts' || mode === 'dubbing') loaderMsg = 'Generating Kolkata Bengali voiceover...';
+      if (mode === 'reelpack') loaderMsg = 'Building Full Viral Reel Pack (Hook + Voiceover + 4-Scene Video)...';
+      else if (mode === 'video') loaderMsg = 'Rendering 4 cinematic AI scenes & voiceover...';
+      else if (mode === 'image') loaderMsg = 'Rendering HD AI image...';
+      else if (mode === 'tts' || mode === 'dubbing') loaderMsg = 'Generating native voiceover...';
       showTypingLoader(loaderMsg);
 
       try {
@@ -2087,16 +2136,17 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio })
-          }, 35000);
+          }, 25000);
           const data = await res.json();
-          removeTypingLoader();
 
-          if (res.ok && data.imageBase64) {
+          if (res.ok && (data.imageUrl || data.imageBase64)) {
+            const rawSrc = data.imageUrl || data.imageBase64;
             const isWatermarked = !hasPlan('image');
             const finalImage = isWatermarked
-              ? await applyBottomRightWatermark(data.imageBase64)
-              : data.imageBase64;
+              ? await applyBottomRightWatermark(rawSrc)
+              : rawSrc;
 
+            removeTypingLoader();
             await consumeQuotaOrBonus('image');
             appendMessage(
               `**Master Prompt:** ${data.enhancedPrompt}`,
@@ -2105,10 +2155,11 @@
               {
                 imageUrl: finalImage,
                 isWatermarked,
-                watermarkBadge: isWatermarked ? 'Free Preview (Vampire Logo Watermark Applied) — Upgrade ₹79/yr to remove' : null
+                watermarkBadge: isWatermarked ? 'Free Preview (Watermark Applied) — Upgrade ₹79/yr to remove' : null
               }
             );
           } else {
+            removeTypingLoader();
             appendMessage(`Error: ${data.error || 'Image generation failed.'}`, false);
           }
           return;
@@ -2119,7 +2170,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, targetLang, gender, speed, pitch })
-          }, 50000);
+          }, 45000);
           const data = await res.json();
 
           if (res.ok && data.frames && data.frames.length > 0) {
@@ -2160,7 +2211,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt, aspectRatio, language, style: videoStyle, withVoiceover, targetLang, gender, speed, pitch })
-          }, 50000);
+          }, 45000);
           const data = await res.json();
 
           if (res.ok && data.frames && data.frames.length > 0) {
@@ -2183,7 +2234,7 @@
               {
                 videoUrl,
                 isWatermarked,
-                watermarkBadge: isWatermarked ? 'Free Preview (Vampire Logo Watermark Applied) — Upgrade Video Pass ₹199/yr to remove' : null
+                watermarkBadge: isWatermarked ? 'Free Preview (Watermark Applied) — Upgrade Video Pass ₹199/yr to remove' : null
               }
             );
           } else {

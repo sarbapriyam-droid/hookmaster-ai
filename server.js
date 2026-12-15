@@ -426,6 +426,15 @@ async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'fema
   return await synthesizeGoogleFallbackMp3(scriptText, targetLang, speed);
 }
 
+// Build direct browser-safe image URLs so Render shared IPs are NEVER rate-limited
+function buildDirectImageUrl(promptText, width, height, seed) {
+  const cleanPrompt = String(promptText || 'cinematic scene')
+    .replace(/[^\w\s,.-]/g, '')
+    .trim()
+    .slice(0, 180);
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+}
+
 app.get('/api/health', async (req, res) => {
   const dbConfigured = Boolean(FIREBASE_DB_URL);
   const adminSdkActive = Boolean(adminDb);
@@ -819,70 +828,7 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-async function downloadImageUrlAsBase64(url, timeoutMs = 20000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
-      }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const contentType = response.headers.get('content-type') || 'image/jpeg';
-    if (!contentType.startsWith('image/')) throw new Error('Non-image response');
-    const buf = Buffer.from(await response.arrayBuffer());
-    if (buf.length < 1500) throw new Error('Empty image buffer');
-    return `data:${contentType};base64,${buf.toString('base64')}`;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function fetchImageBase64(promptText, width, height, seed) {
-  const cleanPrompt = String(promptText || 'cinematic scene').replace(/[^\w\s,.-]/g, '').trim().slice(0, 160);
-  const encoded = encodeURIComponent(cleanPrompt);
-  const randSeed1 = Math.floor(Math.random() * 10000000);
-  const randSeed2 = Math.floor(Math.random() * 10000000);
-
-  const endpoints = [
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${randSeed1}&nologo=true`,
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${randSeed2}&model=flux&nologo=true`,
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed}&model=turbo&nologo=true`,
-    `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&seed=${randSeed1 + 99}&nologo=true`
-  ];
-
-  for (let i = 0; i < endpoints.length; i++) {
-    try {
-      return await downloadImageUrlAsBase64(endpoints[i], 18000);
-    } catch (err) {
-      console.warn(`Image attempt ${i + 1} failed:`, err.message);
-      await new Promise(r => setTimeout(r, 800));
-    }
-  }
-
-  throw new Error('All image engines busy');
-}
-
-async function fetchFramesSafely(scenes, width, height, baseSeed) {
-  const frames = [];
-  for (let i = 0; i < 4; i++) {
-    try {
-      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1);
-      frames.push(frame);
-    } catch {
-      if (frames.length > 0) {
-        frames.push(frames[frames.length - 1]);
-      } else {
-        throw new Error('All frame attempts failed');
-      }
-    }
-  }
-  return frames;
-}
-
+// Fast, Zero-Rate-Limit Image Prompt Enhancer + Direct Client URL
 app.post('/api/generate-image', async (req, res) => {
   try {
     const { prompt, aspectRatio = '1:1' } = req.body || {};
@@ -900,7 +846,7 @@ app.post('/api/generate-image', async (req, res) => {
       const enhanceRes = await withTimeout(
         ai.models.generateContent({
           model: MODELS[0],
-          contents: `Rewrite this into ONE concise English image prompt (lighting, style, max 25 words, output ONLY the prompt): "${enhancedPrompt}"`
+          contents: `Rewrite this idea into ONE vivid English image prompt (lighting, style, max 25 words, output ONLY the prompt): "${enhancedPrompt}"`
         }),
         7000,
         'Image Enhance'
@@ -908,13 +854,13 @@ app.post('/api/generate-image', async (req, res) => {
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
     } catch {}
 
-    const seed = Math.floor(Math.random() * 999999);
-    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed);
+    const seed = Math.floor(Math.random() * 9999999);
+    const imageUrl = buildDirectImageUrl(enhancedPrompt, width, height, seed);
 
-    return res.json({ imageBase64, enhancedPrompt });
+    return res.json({ imageUrl, enhancedPrompt });
   } catch (err) {
     console.error('Image generation error:', err.message);
-    return res.status(500).json({ error: 'Image generator is busy right now. Please try again!' });
+    return res.status(500).json({ error: 'Could not prepare image prompt. Please try again!' });
   }
 });
 
@@ -978,21 +924,19 @@ Return ONLY valid JSON (no markdown backticks):
       if (parsed.caption) caption = parsed.caption;
     } catch {}
 
-    const baseSeed = Math.floor(Math.random() * 900000);
-    const framePromises = fetchFramesSafely(scenes, width, height, baseSeed);
+    const baseSeed = Math.floor(Math.random() * 9000000);
+    const frames = scenes.map((sc, idx) => buildDirectImageUrl(sc, width, height, baseSeed + idx + 1));
 
-    const voicePromise = withVoiceover
-      ? (async () => {
-          const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
-          narrationScript = cleanNarration;
-          return synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
-        })().catch((err) => {
-          console.error('Video voiceover error:', err.message);
-          return null;
-        })
-      : Promise.resolve(null);
-
-    const [frames, voiceResult] = await Promise.all([framePromises, voicePromise]);
+    let voiceResult = null;
+    if (withVoiceover) {
+      try {
+        const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
+        narrationScript = cleanNarration;
+        voiceResult = await synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
+      } catch (err) {
+        console.error('Video voiceover error:', err.message);
+      }
+    }
 
     return res.json({
       frames,
@@ -1078,14 +1022,15 @@ Return ONLY valid JSON (no markdown backticks):
       `${packData.scenes[3] || cleanPrompt}, ${style}`
     ];
 
-    const baseSeed = Math.floor(Math.random() * 900000);
-    const [frames, voiceResult] = await Promise.all([
-      fetchFramesSafely(styledScenes, width, height, baseSeed),
-      synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch((err) => {
-        console.error('Reel pack voice error:', err.message);
-        return null;
-      })
-    ]);
+    const baseSeed = Math.floor(Math.random() * 9000000);
+    const frames = styledScenes.map((sc, idx) => buildDirectImageUrl(sc, width, height, baseSeed + idx + 1));
+
+    let voiceResult = null;
+    try {
+      voiceResult = await synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch);
+    } catch (err) {
+      console.error('Reel pack voice error:', err.message);
+    }
 
     const markdownSummary = `### 1. Explosive 3-Second Viral Hook\n${packData.hook}\n\n### 2. Spoken Voiceover Script (${voiceLangLabel})\n${packData.narration}\n\n### 3. Ready-to-Post Caption & Hashtags\n${packData.captionText}`;
 
