@@ -61,7 +61,8 @@ const DEVELOPER_VIP_KEYS = {
   HOOKVIP299: ['chat', 'image', 'audio', 'video'],
   HOOKVIP399: ['chat', 'image', 'audio', 'video'],
   DEVVAMPIRE: ['chat', 'image', 'audio', 'video'],
-  VAMPIRE15: ['chat', 'image', 'audio', 'video']
+  VAMPIRE15: ['chat', 'image', 'audio', 'video'],
+  ADMINVIP100: ['chat', 'image', 'audio', 'video']
 };
 
 const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
@@ -751,8 +752,8 @@ app.post('/api/verify-key', async (req, res) => {
       unlockedPlans: finalPlans,
       savedToAccount,
       message: savedToAccount
-        ? 'Developer VIP Pass Activated & Saved to Account!'
-        : 'Developer VIP Pass Activated on this device!'
+        ? 'VIP Pass Activated & Saved to Account!'
+        : 'VIP Pass Activated on this device!'
     });
   } catch (err) {
     console.error('Verify key error:', err);
@@ -760,70 +761,47 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-// Primary Gemini Imagen 3 + Secondary Gemini Flash Image + Pollinations Fallback
-async function fetchImageBase64(promptText, width, height, seed, retries = 1) {
-  const safePrompt = String(promptText || 'cinematic scene').slice(0, 260);
-  const aspectRatio = width > height ? '16:9' : (height > width ? '9:16' : '1:1');
-
-  // 1. Try Google Imagen 3 via GEMINI_API_KEY
+// Helper to download image URL with Browser User-Agent so Render IPs are never blocked
+async function downloadImageUrlAsBase64(url, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const imgRes = await withTimeout(
-      ai.models.generateImages({
-        model: 'imagen-3.0-generate-002',
-        prompt: safePrompt,
-        config: {
-          numberOfImages: 1,
-          aspectRatio,
-          outputMimeType: 'image/jpeg'
-        }
-      }),
-      16000,
-      'Imagen 3'
-    );
-    const bytes = imgRes?.generatedImages?.[0]?.image?.imageBytes;
-    if (bytes) {
-      return `data:image/jpeg;base64,${bytes}`;
-    }
-  } catch (err) {
-    console.warn('Imagen 3 fallback:', err.message);
-  }
-
-  // 2. Try Gemini 2.5 Flash Native Image Generation
-  try {
-    const nativeRes = await withTimeout(
-      ai.models.generateContent({
-        model: 'gemini-2.5-flash-image',
-        contents: `Generate a high-resolution, photorealistic, masterpiece 8K image (${aspectRatio}): ${safePrompt}`,
-        config: { responseModalities: ['IMAGE'] }
-      }),
-      16000,
-      'Gemini Native Image'
-    );
-    const imgPart = nativeRes?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
-    if (imgPart) {
-      return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
-    }
-  } catch (err) {
-    console.warn('Gemini native image fallback:', err.message);
-  }
-
-  // 3. Fallback to Pollinations AI with generous timeout
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt.slice(0, 180))}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16000);
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-
-      if (response.ok) {
-        const buf = Buffer.from(await response.arrayBuffer());
-        if (buf.length > 1000) {
-          return `data:image/jpeg;base64,${buf.toString('base64')}`;
-        }
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
       }
-    } catch {}
-    await new Promise(r => setTimeout(r, 500));
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const contentType = response.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) throw new Error('Non-image response');
+    const buf = Buffer.from(await response.arrayBuffer());
+    if (buf.length < 1500) throw new Error('Empty image buffer');
+    return `data:${contentType};base64,${buf.toString('base64')}`;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Multi-Engine Image Generator (Pollinations Flux -> Pollinations Turbo -> Airforce Flux)
+async function fetchImageBase64(promptText, width, height, seed) {
+  const cleanPrompt = String(promptText || 'cinematic scene').replace(/[^\w\s,.-]/g, '').trim().slice(0, 180);
+  const encoded = encodeURIComponent(cleanPrompt);
+
+  const endpoints = [
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed}&model=flux&nologo=true`,
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed + 7}&model=turbo&nologo=true`,
+    `https://api.airforce/v1/imagine2?prompt=${encoded}&size=${width}x${height}&seed=${seed}`,
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true`
+  ];
+
+  for (const url of endpoints) {
+    try {
+      return await downloadImageUrlAsBase64(url, 18000);
+    } catch (err) {
+      console.warn('Image endpoint retry:', err.message);
+    }
   }
 
   throw new Error('All image engines busy');
@@ -833,7 +811,7 @@ async function fetchFramesSafely(scenes, width, height, baseSeed) {
   const frames = [];
   for (let i = 0; i < 4; i++) {
     try {
-      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1, 1);
+      const frame = await fetchImageBase64(scenes[i], width, height, baseSeed + i + 1);
       frames.push(frame);
     } catch {
       if (frames.length > 0) {
@@ -863,7 +841,7 @@ app.post('/api/generate-image', async (req, res) => {
       const enhanceRes = await withTimeout(
         ai.models.generateContent({
           model: MODELS[0],
-          contents: `Transform this idea into ONE single masterpiece-level, photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, textures, sharp focus, max 45 words, output ONLY the prompt): "${enhancedPrompt}"`
+          contents: `Transform this idea into ONE single photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, sharp focus, max 35 words, output ONLY the prompt): "${enhancedPrompt}"`
         }),
         8000,
         'Image Enhance'
@@ -872,10 +850,11 @@ app.post('/api/generate-image', async (req, res) => {
     } catch {}
 
     const seed = Math.floor(Math.random() * 999999);
-    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed, 1);
+    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed);
 
     return res.json({ imageBase64, enhancedPrompt });
-  } catch {
+  } catch (err) {
+    console.error('Image generation error:', err.message);
     return res.status(500).json({ error: 'Image generator is busy right now. Please try again!' });
   }
 });
@@ -908,10 +887,10 @@ app.post('/api/generate-video', async (req, res) => {
     const voiceLangLabel = langNames[targetLang] || language;
 
     let scenes = [
-      `${cleanPrompt}, ${style}, wide establishing shot, dramatic volumetric lighting, ultra detailed, 8k`,
-      `${cleanPrompt}, ${style}, medium tracking shot, dynamic motion, shallow depth of field, 8k`,
-      `${cleanPrompt}, ${style}, intense close-up angle, rich cinematic color grading, sharp focus, 8k`,
-      `${cleanPrompt}, ${style}, epic grand finale shot, glowing atmosphere, masterpiece, 8k`
+      `${cleanPrompt}, ${style}, wide establishing shot, dramatic lighting, 8k`,
+      `${cleanPrompt}, ${style}, medium tracking shot, dynamic motion, 8k`,
+      `${cleanPrompt}, ${style}, intense close-up angle, rich cinematic colors, 8k`,
+      `${cleanPrompt}, ${style}, epic grand finale shot, glowing atmosphere, 8k`
     ];
     let sceneCaptions = [cleanPrompt, cleanPrompt, cleanPrompt, cleanPrompt];
     let caption = cleanPrompt;
@@ -965,7 +944,7 @@ Return ONLY valid JSON (no markdown backticks):
       audioBase64: voiceResult ? voiceResult.audioBase64 : null
     });
   } catch (err) {
-    console.error('Generate video error:', err);
+    console.error('Generate video error:', err.message);
     return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
   }
 });
@@ -1060,7 +1039,7 @@ Return ONLY valid JSON (no markdown backticks):
       audioBase64: voiceResult ? voiceResult.audioBase64 : null
     });
   } catch (err) {
-    console.error('Viral Reel Pack error:', err);
+    console.error('Viral Reel Pack error:', err.message);
     return res.status(500).json({ error: 'Could not generate Full Viral Reel Pack right now. Try again!' });
   }
 });
