@@ -277,7 +277,7 @@ async function cleanScriptForSpeech(rawText, targetLang = 'bn', gender = 'female
   const langRules = {
     bn: `Rewrite or transliterate the text below into 100% authentic, natural, everyday spoken Kolkata Bengali (পশ্চিমবঙ্গের প্রমিত চলিত বাংলা) for a ${gender} speaker.
 STRICT RULES:
-1. Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের চলিত ভাষা — যেমন: এসেছি, গিয়েছি, করছি, বলছি, দেখুন, দারুণ, জল, বিষয়টা; কখনোই বাংলাদেশি আঞ্চলিক শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
+1. Use natural West Bengal standard colloquial Bengali (পশ্চিমবঙ্গের চলিত ভাষা — যেমন: এসেছি, গিয়েছি, করছি, বলছি, দেখুন, দারুণ, জল, বিষয়টা; কখনোই বাংলাদেশি আঞ্চলিক শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
 2. Write common English loanwords smoothly in Bengali script (e.g., "ভিডিও", "সাবস্ক্রাইব", "চ্যানেল", "এআই", "রাত দুটো").
 3. Use natural conversational punctuation (commas, dari ।, exclamation !). Output ONLY the clean spoken Bengali text without any labels or markdown.`,
     hi: `Rewrite this text into natural, fluent spoken Indian Hindi (हिन्दी) for a ${gender} speaker with conversational pauses and zero markdown. Output ONLY the clean spoken text.`,
@@ -760,14 +760,59 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
+// Primary Gemini Imagen 3 + Secondary Gemini Flash Image + Pollinations Fallback
 async function fetchImageBase64(promptText, width, height, seed, retries = 1) {
-  const safePrompt = String(promptText || 'cinematic scene').slice(0, 200);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+  const safePrompt = String(promptText || 'cinematic scene').slice(0, 260);
+  const aspectRatio = width > height ? '16:9' : (height > width ? '9:16' : '1:1');
 
+  // 1. Try Google Imagen 3 via GEMINI_API_KEY
+  try {
+    const imgRes = await withTimeout(
+      ai.models.generateImages({
+        model: 'imagen-3.0-generate-002',
+        prompt: safePrompt,
+        config: {
+          numberOfImages: 1,
+          aspectRatio,
+          outputMimeType: 'image/jpeg'
+        }
+      }),
+      16000,
+      'Imagen 3'
+    );
+    const bytes = imgRes?.generatedImages?.[0]?.image?.imageBytes;
+    if (bytes) {
+      return `data:image/jpeg;base64,${bytes}`;
+    }
+  } catch (err) {
+    console.warn('Imagen 3 fallback:', err.message);
+  }
+
+  // 2. Try Gemini 2.5 Flash Native Image Generation
+  try {
+    const nativeRes = await withTimeout(
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash-image',
+        contents: `Generate a high-resolution, photorealistic, masterpiece 8K image (${aspectRatio}): ${safePrompt}`,
+        config: { responseModalities: ['IMAGE'] }
+      }),
+      16000,
+      'Gemini Native Image'
+    );
+    const imgPart = nativeRes?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
+    if (imgPart) {
+      return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+    }
+  } catch (err) {
+    console.warn('Gemini native image fallback:', err.message);
+  }
+
+  // 3. Fallback to Pollinations AI with generous timeout
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(safePrompt.slice(0, 180))}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), 16000);
       const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timer);
 
@@ -778,9 +823,10 @@ async function fetchImageBase64(promptText, width, height, seed, retries = 1) {
         }
       }
     } catch {}
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, 500));
   }
-  throw new Error('Image engine busy');
+
+  throw new Error('All image engines busy');
 }
 
 async function fetchFramesSafely(scenes, width, height, baseSeed) {
@@ -826,7 +872,7 @@ app.post('/api/generate-image', async (req, res) => {
     } catch {}
 
     const seed = Math.floor(Math.random() * 999999);
-    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed, 2);
+    const imageBase64 = await fetchImageBase64(enhancedPrompt, width, height, seed, 1);
 
     return res.json({ imageBase64, enhancedPrompt });
   } catch {
@@ -946,7 +992,7 @@ app.post('/api/viral-reel-pack', async (req, res) => {
     const voiceLangLabel = langNames[targetLang] || language;
 
     let packData = {
-      hook: `এক মুহূর্ত থামুন! ${cleanPrompt} নিয়ে আসল সত্যিটা আজ জেনে নিন...`,
+      hook: `এক মুহূর্ত থামুন! ${cleanPrompt} নিয়ে আসল সত্যিটা আজ জেনে নিন...`,
       captionText: `${cleanPrompt} — শেষ পর্যন্ত দেখুন! #viral #trending #hookmasterai`,
       narration: `আজ আমরা জানব ${cleanPrompt} সম্পর্কে এমন একটি গোপন কথা, যা খুব কম মানুষই জানেন!`,
       scenes: [
@@ -1074,7 +1120,7 @@ app.post('/api/generate', async (req, res) => {
 You are "HookMaster AI", having a natural live voice conversation with the user.
 Give ONE clear, helpful, natural spoken response (2 to 3 crisp sentences).
 CRITICAL WEST BENGAL BENGALI PRONUNCIATION RULE:
-- If responding in Bengali or Mix, always use authentic West Bengal (Kolkata) standard colloquial Bengali (পশ্চিমবঙ্গের চলিত বাংলা — যেমন: এসেছি, গিয়েছি, করছি, দারুণ, জল; কখনোই বাংলাদেশি আঞ্চলিক বা বাঙাল শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
+- If responding in Bengali or Mix, always use authentic West Bengal (Kolkata) standard colloquial Bengali (পশ্চিমবঙ্গের চলিত বাংলা — যেমন: এসেছি, গিয়েছি, করছি, দারুণ, জল; কখনোই বাংলাদেশি আঞ্চলিক বা বাঙাল শব্দ যেমন আইছি, গেছি, করতাছি, পানি ব্যবহার করবে না).
 - Write common English words in natural Bengali script (e.g., "ভিডিও", "এআই", "ক্রেডিট") so the voice reads them smoothly.
 - Do NOT use markdown symbols like **, ###, or bullet points. Use commas and dari (।) for natural pauses. Respond in ${language}.
 `;
