@@ -308,6 +308,63 @@ STRICT RULES:
   return finalScript.replace(/[*#`_]/g, '');
 }
 
+// Fallback MP3 Generator using Google Translate TTS chunks (for when Gemini TTS hits quota/busy)
+async function synthesizeGoogleFallbackMp3(scriptText, targetLang = 'bn', speed = '1.0') {
+  const langCode = { bn: 'bn', hi: 'hi', en: 'en-IN' }[targetLang] || 'bn';
+  const ttsspeed = parseFloat(speed) <= 0.85 ? '0.6' : '1';
+  const clean = String(scriptText || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+
+  // Split text into <=180 char chunks along sentence boundaries
+  const rawParts = clean.match(/[^।.!?]+[।.!?]*/g) || [clean];
+  const chunks = [];
+  let current = '';
+  for (const part of rawParts) {
+    if ((current + part).length <= 180) {
+      current += part;
+    } else {
+      if (current.trim()) chunks.push(current.trim());
+      if (part.length <= 180) {
+        current = part;
+      } else {
+        for (let i = 0; i < part.length; i += 180) {
+          chunks.push(part.slice(i, i + 180).trim());
+        }
+        current = '';
+      }
+    }
+  }
+  if (current.trim()) chunks.push(current.trim());
+
+  const buffers = [];
+  for (const chunk of chunks) {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(chunk)}&tl=${langCode}&client=tw-ob&ttsspeed=${ttsspeed}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'Referer': 'https://translate.google.com/'
+        }
+      });
+      if (!res.ok) throw new Error(`Fallback TTS HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 200) buffers.push(buf);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (!buffers.length) throw new Error('Fallback TTS returned empty audio');
+  const merged = Buffer.concat(buffers);
+  return {
+    audioBase64: `data:audio/mp3;base64,${merged.toString('base64')}`,
+    voiceName: `Google-${langCode.toUpperCase()}-Fallback`
+  };
+}
+
+// Primary Gemini 2.5 Native TTS + Automatic Google TTS Fallback
 async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
   const voiceName = GEMINI_VOICES[gender] || GEMINI_VOICES.female;
   const speedNum = parseFloat(speed) || 1.0;
@@ -328,44 +385,48 @@ async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'fema
 
   const promptForTts = `${accentDirective}\nRead the following text aloud naturally:\n\n"${String(scriptText).slice(0, 1500)}"`;
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model: TTS_MODELS[0],
-      contents: [{ parts: [{ text: promptForTts }] }],
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName }
+  try {
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: TTS_MODELS[0],
+        contents: [{ parts: [{ text: promptForTts }] }],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName }
+            }
           }
         }
+      }),
+      15000,
+      'Native TTS'
+    );
+
+    const inlinePart = response?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
+    if (inlinePart) {
+      const rawBuf = Buffer.from(inlinePart.inlineData.data, 'base64');
+      const mime = inlinePart.inlineData.mimeType || '';
+
+      if (mime.includes('wav') || mime.includes('mp3') || mime.includes('mpeg')) {
+        const outMime = mime.includes('mp3') || mime.includes('mpeg') ? 'audio/mp3' : 'audio/wav';
+        return {
+          audioBase64: `data:${outMime};base64,${rawBuf.toString('base64')}`,
+          voiceName
+        };
       }
-    }),
-    15000,
-    'Native TTS'
-  );
 
-  const inlinePart = response?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
-  if (!inlinePart) {
-    throw new Error('Native TTS returned no audio data');
+      const wavBuf = pcmToWavBuffer(rawBuf, 24000, 1, 16);
+      return {
+        audioBase64: `data:audio/wav;base64,${wavBuf.toString('base64')}`,
+        voiceName
+      };
+    }
+  } catch (err) {
+    console.warn('Gemini Native TTS failed, switching to fallback:', err.message);
   }
 
-  const rawBuf = Buffer.from(inlinePart.inlineData.data, 'base64');
-  const mime = inlinePart.inlineData.mimeType || '';
-
-  if (mime.includes('wav') || mime.includes('mp3') || mime.includes('mpeg')) {
-    const outMime = mime.includes('mp3') || mime.includes('mpeg') ? 'audio/mp3' : 'audio/wav';
-    return {
-      audioBase64: `data:${outMime};base64,${rawBuf.toString('base64')}`,
-      voiceName
-    };
-  }
-
-  const wavBuf = pcmToWavBuffer(rawBuf, 24000, 1, 16);
-  return {
-    audioBase64: `data:audio/wav;base64,${wavBuf.toString('base64')}`,
-    voiceName
-  };
+  return await synthesizeGoogleFallbackMp3(scriptText, targetLang, speed);
 }
 
 app.get('/api/health', async (req, res) => {
@@ -761,7 +822,6 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-// Helper to download image URL with Browser User-Agent so Render IPs are never blocked
 async function downloadImageUrlAsBase64(url, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -784,7 +844,6 @@ async function downloadImageUrlAsBase64(url, timeoutMs = 20000) {
   }
 }
 
-// Multi-Engine Image Generator (Pollinations Flux -> Pollinations Turbo -> Airforce Flux)
 async function fetchImageBase64(promptText, width, height, seed) {
   const cleanPrompt = String(promptText || 'cinematic scene').replace(/[^\w\s,.-]/g, '').trim().slice(0, 180);
   const encoded = encodeURIComponent(cleanPrompt);
