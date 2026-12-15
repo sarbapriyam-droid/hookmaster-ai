@@ -308,13 +308,11 @@ STRICT RULES:
   return finalScript.replace(/[*#`_]/g, '');
 }
 
-// Fallback MP3 Generator using Google Translate TTS chunks (for when Gemini TTS hits quota/busy)
 async function synthesizeGoogleFallbackMp3(scriptText, targetLang = 'bn', speed = '1.0') {
   const langCode = { bn: 'bn', hi: 'hi', en: 'en-IN' }[targetLang] || 'bn';
   const ttsspeed = parseFloat(speed) <= 0.85 ? '0.6' : '1';
   const clean = String(scriptText || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
 
-  // Split text into <=180 char chunks along sentence boundaries
   const rawParts = clean.match(/[^।.!?]+[।.!?]*/g) || [clean];
   const chunks = [];
   let current = '';
@@ -364,7 +362,6 @@ async function synthesizeGoogleFallbackMp3(scriptText, targetLang = 'bn', speed 
   };
 }
 
-// Primary Gemini 2.5 Native TTS + Automatic Google TTS Fallback
 async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'female', speed = '1.0', pitch = 'default') {
   const voiceName = GEMINI_VOICES[gender] || GEMINI_VOICES.female;
   const speedNum = parseFloat(speed) || 1.0;
@@ -845,21 +842,24 @@ async function downloadImageUrlAsBase64(url, timeoutMs = 20000) {
 }
 
 async function fetchImageBase64(promptText, width, height, seed) {
-  const cleanPrompt = String(promptText || 'cinematic scene').replace(/[^\w\s,.-]/g, '').trim().slice(0, 180);
+  const cleanPrompt = String(promptText || 'cinematic scene').replace(/[^\w\s,.-]/g, '').trim().slice(0, 160);
   const encoded = encodeURIComponent(cleanPrompt);
+  const randSeed1 = Math.floor(Math.random() * 10000000);
+  const randSeed2 = Math.floor(Math.random() * 10000000);
 
   const endpoints = [
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed}&model=flux&nologo=true`,
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed + 7}&model=turbo&nologo=true`,
-    `https://api.airforce/v1/imagine2?prompt=${encoded}&size=${width}x${height}&seed=${seed}`,
-    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true`
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${randSeed1}&nologo=true`,
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${randSeed2}&model=flux&nologo=true`,
+    `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed}&model=turbo&nologo=true`,
+    `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&seed=${randSeed1 + 99}&nologo=true`
   ];
 
-  for (const url of endpoints) {
+  for (let i = 0; i < endpoints.length; i++) {
     try {
-      return await downloadImageUrlAsBase64(url, 18000);
+      return await downloadImageUrlAsBase64(endpoints[i], 18000);
     } catch (err) {
-      console.warn('Image endpoint retry:', err.message);
+      console.warn(`Image attempt ${i + 1} failed:`, err.message);
+      await new Promise(r => setTimeout(r, 800));
     }
   }
 
@@ -900,9 +900,9 @@ app.post('/api/generate-image', async (req, res) => {
       const enhanceRes = await withTimeout(
         ai.models.generateContent({
           model: MODELS[0],
-          contents: `Transform this idea into ONE single photorealistic, ultra-detailed 8K image prompt in English (lighting, composition, sharp focus, max 35 words, output ONLY the prompt): "${enhancedPrompt}"`
+          contents: `Rewrite this into ONE concise English image prompt (lighting, style, max 25 words, output ONLY the prompt): "${enhancedPrompt}"`
         }),
-        8000,
+        7000,
         'Image Enhance'
       );
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
