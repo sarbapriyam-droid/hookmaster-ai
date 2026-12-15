@@ -18,6 +18,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const FIREBASE_DB_URL = (process.env.FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
+const CF_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+const CF_API_TOKEN = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+const HF_API_TOKEN = (process.env.HF_API_TOKEN || '').trim();
 
 let adminDb = null;
 if (process.env.FIREBASE_SERVICE_ACCOUNT && FIREBASE_DB_URL) {
@@ -426,13 +429,101 @@ async function synthesizeMp3Base64(scriptText, targetLang = 'bn', gender = 'fema
   return await synthesizeGoogleFallbackMp3(scriptText, targetLang, speed);
 }
 
-// Build direct browser-safe image URLs so Render shared IPs are NEVER rate-limited
-function buildDirectImageUrl(promptText, width, height, seed) {
-  const cleanPrompt = String(promptText || 'cinematic scene')
-    .replace(/[^\w\s,.-]/g, '')
-    .trim()
-    .slice(0, 180);
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+// Permanent Image Engine: Cloudflare Workers AI (Primary) -> Hugging Face FLUX (Secondary) -> Pollinations (Fallback)
+async function generateImagePermanent(promptText, width = 1024, height = 1024) {
+  const cleanPrompt = String(promptText || 'cinematic scene').trim().slice(0, 300);
+
+  // 1. Primary: Cloudflare Workers AI (10,000 free neurons/day, zero 45s limit, no watermark)
+  if (CF_ACCOUNT_ID && CF_API_TOKEN) {
+    try {
+      const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      const cfRes = await fetch(cfUrl, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Authorization': `Bearer ${CF_API_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt: cleanPrompt, steps: 4 })
+      });
+      clearTimeout(timer);
+
+      if (cfRes.ok) {
+        const cfJson = await cfRes.json();
+        if (cfJson?.result?.image) {
+          return `data:image/jpeg;base64,${cfJson.result.image}`;
+        }
+      }
+    } catch (err) {
+      console.warn('Cloudflare AI image error:', err.message);
+    }
+  }
+
+  // 2. Secondary: Hugging Face Inference API (FLUX.1-schnell)
+  if (HF_API_TOKEN) {
+    try {
+      const hfUrl = 'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 22000);
+      const hfRes = await fetch(hfUrl, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Authorization': `Bearer ${HF_API_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ inputs: cleanPrompt })
+      });
+      clearTimeout(timer);
+
+      if (hfRes.ok) {
+        const buf = Buffer.from(await hfRes.arrayBuffer());
+        if (buf.length > 5000) {
+          return `data:image/jpeg;base64,${buf.toString('base64')}`;
+        }
+      }
+    } catch (err) {
+      console.warn('HuggingFace image error:', err.message);
+    }
+  }
+
+  // 3. Fallback: Pollinations (only if Cloudflare/HF keys are not added yet)
+  const seed = Math.floor(Math.random() * 9999999);
+  const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt.slice(0, 180))}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 16000);
+  try {
+    const pRes = await fetch(pollUrl, { signal: controller.signal });
+    if (pRes.ok) {
+      const buf = Buffer.from(await pRes.arrayBuffer());
+      if (buf.length > 5000) {
+        return `data:image/jpeg;base64,${buf.toString('base64')}`;
+      }
+    }
+  } catch {} finally {
+    clearTimeout(timer);
+  }
+
+  throw new Error('Please configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in environment variables for unlimited fast image generation.');
+}
+
+async function generateFourFrames(scenes, width, height) {
+  const frames = [];
+  for (let i = 0; i < 4; i++) {
+    try {
+      const img = await generateImagePermanent(scenes[i], width, height);
+      frames.push(img);
+    } catch (err) {
+      if (frames.length > 0) {
+        frames.push(frames[frames.length - 1]);
+      } else {
+        throw err;
+      }
+    }
+  }
+  return frames;
 }
 
 app.get('/api/health', async (req, res) => {
@@ -461,6 +552,7 @@ app.get('/api/health', async (req, res) => {
     adminSdkActive,
     dbConfigured,
     dbReachable,
+    cloudflareImageConfigured: Boolean(CF_ACCOUNT_ID && CF_API_TOKEN),
     razorpayConfigured: Boolean(razorpay)
   });
 });
@@ -828,7 +920,6 @@ app.post('/api/verify-key', async (req, res) => {
   }
 });
 
-// Fast, Zero-Rate-Limit Image Prompt Enhancer + Direct Client URL
 app.post('/api/generate-image', async (req, res) => {
   try {
     const { prompt, aspectRatio = '1:1' } = req.body || {};
@@ -854,13 +945,11 @@ app.post('/api/generate-image', async (req, res) => {
       if (enhanceRes.text) enhancedPrompt = enhanceRes.text.trim();
     } catch {}
 
-    const seed = Math.floor(Math.random() * 9999999);
-    const imageUrl = buildDirectImageUrl(enhancedPrompt, width, height, seed);
-
-    return res.json({ imageUrl, enhancedPrompt });
+    const imageBase64 = await generateImagePermanent(enhancedPrompt, width, height);
+    return res.json({ imageBase64, enhancedPrompt });
   } catch (err) {
     console.error('Image generation error:', err.message);
-    return res.status(500).json({ error: 'Could not prepare image prompt. Please try again!' });
+    return res.status(500).json({ error: err.message || 'Image generator is busy right now. Please try again!' });
   }
 });
 
@@ -924,19 +1013,20 @@ Return ONLY valid JSON (no markdown backticks):
       if (parsed.caption) caption = parsed.caption;
     } catch {}
 
-    const baseSeed = Math.floor(Math.random() * 9000000);
-    const frames = scenes.map((sc, idx) => buildDirectImageUrl(sc, width, height, baseSeed + idx + 1));
+    const framePromise = generateFourFrames(scenes, width, height);
 
-    let voiceResult = null;
-    if (withVoiceover) {
-      try {
-        const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
-        narrationScript = cleanNarration;
-        voiceResult = await synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
-      } catch (err) {
-        console.error('Video voiceover error:', err.message);
-      }
-    }
+    const voicePromise = withVoiceover
+      ? (async () => {
+          const cleanNarration = await cleanScriptForSpeech(narrationScript, targetLang, gender, 'tts');
+          narrationScript = cleanNarration;
+          return synthesizeMp3Base64(cleanNarration, targetLang, gender, speed, pitch);
+        })().catch((err) => {
+          console.error('Video voiceover error:', err.message);
+          return null;
+        })
+      : Promise.resolve(null);
+
+    const [frames, voiceResult] = await Promise.all([framePromise, voicePromise]);
 
     return res.json({
       frames,
@@ -948,7 +1038,7 @@ Return ONLY valid JSON (no markdown backticks):
     });
   } catch (err) {
     console.error('Generate video error:', err.message);
-    return res.status(500).json({ error: 'Video generator is busy right now. Please try again!' });
+    return res.status(500).json({ error: err.message || 'Video generator is busy right now. Please try again!' });
   }
 });
 
@@ -1022,15 +1112,13 @@ Return ONLY valid JSON (no markdown backticks):
       `${packData.scenes[3] || cleanPrompt}, ${style}`
     ];
 
-    const baseSeed = Math.floor(Math.random() * 9000000);
-    const frames = styledScenes.map((sc, idx) => buildDirectImageUrl(sc, width, height, baseSeed + idx + 1));
-
-    let voiceResult = null;
-    try {
-      voiceResult = await synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch);
-    } catch (err) {
-      console.error('Reel pack voice error:', err.message);
-    }
+    const [frames, voiceResult] = await Promise.all([
+      generateFourFrames(styledScenes, width, height),
+      synthesizeMp3Base64(packData.narration, targetLang, gender, speed, pitch).catch((err) => {
+        console.error('Reel pack voice error:', err.message);
+        return null;
+      })
+    ]);
 
     const markdownSummary = `### 1. Explosive 3-Second Viral Hook\n${packData.hook}\n\n### 2. Spoken Voiceover Script (${voiceLangLabel})\n${packData.narration}\n\n### 3. Ready-to-Post Caption & Hashtags\n${packData.captionText}`;
 
@@ -1044,7 +1132,7 @@ Return ONLY valid JSON (no markdown backticks):
     });
   } catch (err) {
     console.error('Viral Reel Pack error:', err.message);
-    return res.status(500).json({ error: 'Could not generate Full Viral Reel Pack right now. Try again!' });
+    return res.status(500).json({ error: err.message || 'Could not generate Full Viral Reel Pack right now. Try again!' });
   }
 });
 
